@@ -63,3 +63,57 @@ interface. Preserve **current user** in access-control descriptions.
   use feature branches from `staging`, with release PRs from `staging` to `main`.
 - End each session with what changed, what was verified, and where to resume.
   Distinguish checks actually run from checks proposed for a later milestone.
+
+## Project-driven technical learning
+
+- Integrate technical learning into implementation to support the developer's
+  professional growth in software engineering, AI agent engineering, MCP,
+  DevOps, security, and reliability. Keep discussions relevant to the current
+  project; avoid unrelated tutorials and standalone exercises during development.
+- Establish the engineering problem and agreed requirements before substantial
+  changes. Follow the milestone order above through incremental, maintainable,
+  verifiable implementation steps.
+- Explain important architectural decisions, trade-offs, and implementation
+  approaches. Encourage critical thinking, constructive technical discussion,
+  and consideration of alternatives so the developer understands the
+  implementation, decisions, and their implications.
+- Extend the command explanations above to significant code, configurations,
+  and dependencies. Consult relevant technical references when available,
+  preserving the source requirements above for summit presentations.
+- Identify security, reliability, maintainability, and operational considerations
+  as they arise throughout development.
+- Report actual test results, errors, established root causes, resolutions, and
+  verification limitations. Distinguish implemented, verified, proposed, and
+  unconfirmed work; label suspected causes as unconfirmed.
+- Keep application architecture, implementation, and operational documentation
+  in this repository.
+
+## Milestone handovers
+
+Generate a concise engineering handover only when explicitly requested at a
+meaningful milestone, not after every commit. Include:
+
+1. Project, date, milestone, and implementation status.
+2. Branch and commit reference, when available.
+3. Engineering objective.
+4. Implemented changes and architectural decisions.
+5. Technical concepts studied or identified for review.
+6. Important commands, configurations, and dependencies.
+7. Problems encountered and their resolutions.
+8. Actual verification evidence and outstanding limitations.
+9. Independently performed versus assisted work, based on available evidence.
+10. Independent assessment status, if known; otherwise mark it unknown.
+11. Potential Career Skills Lab documentation and revision topics.
+12. Next implementation milestone and resume point.
+
+Do not invent learning outcomes, test results, or assessment evidence. Do not
+include credentials, sensitive configuration values, or confidential information.
+
+## Repository boundaries and review ownership
+
+- Career Skills Lab is a separate repository for transferable engineering
+  knowledge, independent assessments, progress tracking, and revision. Do not
+  access or modify it without explicit authorization.
+- The developer retains responsibility for reviewing implementation, staging,
+  committing, and pushing changes. Follow the Git-action authorization and
+  branch requirements above.

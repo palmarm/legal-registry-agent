@@ -9,4 +9,163 @@ datasource db {
   provider = "postgresql"
 }
 
-// Matter models and migrations will be introduced in a later step.
+enum PartyRole {
+  APPLICANT
+  RESPONDENT
+}
+
+enum DocumentKind {
+  CLIENT_LETTER
+  ATTENDANCE_NOTE
+  HEARING_NOTICE
+  DRAFT_RESPONSE
+  REVIEW
+  DISPATCH_RECORD
+}
+
+enum SourceRelation {
+  APPROVES_TO_SEND
+  SUPERSEDES
+  RECORDS_DISPATCH
+}
+
+enum CourtEventKind {
+  MENTION
+  HEARING
+}
+
+enum EventAssertion {
+  HELD
+  SCHEDULED
+}
+
+model RegistryUser {
+  id                     String         @id @default(uuid()) @db.Uuid
+  authenticationIdentity String         @unique
+  matterAccess           MatterAccess[]
+}
+
+model Matter {
+  id                 String            @id @default(uuid()) @db.Uuid
+  reference          String            @unique
+  representingFirm   String
+  // Party identities and representation come from scenario metadata, not D01.
+  metadataProvenance String
+  access             MatterAccess[]
+  parties            MatterParty[]
+  documents          Document[]
+  documentVersions   DocumentVersion[]
+  sourceLinks        SourceLink[]
+  courtEvents        CourtEvent[]
+  eventRecords       EventRecord[]
+}
+
+model MatterAccess {
+  matterId String       @db.Uuid
+  userId   String       @db.Uuid
+  matter   Matter       @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  user     RegistryUser @relation(fields: [userId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([matterId, userId])
+  @@index([userId])
+}
+
+// Matter-header metadata only. Attendance evidence remains in source content.
+model MatterParty {
+  id                  String    @id @default(uuid()) @db.Uuid
+  matterId            String    @db.Uuid
+  name                String
+  role                PartyRole
+  respondentNumber    Int?
+  isRepresentedClient Boolean   @default(false)
+  matter              Matter    @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  // PostgreSQL permits multiple NULLs here, so applicants need no number.
+  @@unique([matterId, respondentNumber])
+}
+
+model Document {
+  id       String            @id @default(uuid()) @db.Uuid
+  matterId String            @db.Uuid
+  title    String
+  kind     DocumentKind
+  matter   Matter            @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  versions DocumentVersion[]
+
+  @@unique([matterId, id])
+}
+
+// Append-only source versions: D04/v1 and D06/v2 share one documentId.
+// Citations retain (matterId, documentId, id); sourceCode is a display alias.
+// Do not infer source chronology from aliases or generated identifiers.
+model DocumentVersion {
+  id            String        @id @default(uuid()) @db.Uuid
+  matterId      String        @db.Uuid
+  documentId    String        @db.Uuid
+  versionNumber Int
+  sourceCode    String
+  content       String        @db.Text
+  matter        Matter        @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  document      Document      @relation(fields: [matterId, documentId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  outgoingLinks SourceLink[]  @relation("SourceVersion")
+  incomingLinks SourceLink[]  @relation("TargetVersion")
+  eventRecords  EventRecord[]
+
+  @@unique([matterId, id])
+  @@unique([matterId, sourceCode])
+  @@unique([documentId, versionNumber])
+  @@index([matterId, documentId])
+}
+
+// Direction is evidence -> exact target version:
+// D05 -> D04 APPROVES_TO_SEND; D07 -> D03 SUPERSEDES.
+// Dispatch needs its own evidence link; missing links mean no evidence recorded.
+model SourceLink {
+  matterId        String          @db.Uuid
+  sourceVersionId String          @db.Uuid
+  relation        SourceRelation
+  targetVersionId String          @db.Uuid
+  matter          Matter          @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  sourceVersion   DocumentVersion @relation("SourceVersion", fields: [matterId, sourceVersionId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  targetVersion   DocumentVersion @relation("TargetVersion", fields: [matterId, targetVersionId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([matterId, sourceVersionId, relation, targetVersionId])
+  @@index([matterId, targetVersionId])
+}
+
+// The hearing is one event, even when a replacement notice changes its schedule.
+model CourtEvent {
+  id       String         @id @default(uuid()) @db.Uuid
+  matterId String         @db.Uuid
+  kind     CourtEventKind
+  matter   Matter         @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  records  EventRecord[]
+
+  @@unique([matterId, id])
+}
+
+// A source-backed statement about an event, not the source document itself.
+// Date/time are nullable and have no defaults. Local times carry no assumed zone.
+model EventRecord {
+  matterId        String          @db.Uuid
+  eventId         String          @db.Uuid
+  sourceVersionId String          @db.Uuid
+  assertion       EventAssertion
+  date            DateTime?       @db.Date
+  localTime       DateTime?       @db.Time(0)
+  matter          Matter          @relation(fields: [matterId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  event           CourtEvent      @relation(fields: [matterId, eventId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+  sourceVersion   DocumentVersion @relation(fields: [matterId, sourceVersionId], references: [matterId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([matterId, eventId, sourceVersionId, assertion])
+  @@index([matterId, sourceVersionId])
+}
+
+// First migration SQL must add CHECK constraints for positive version numbers,
+// positive respondent numbers only on respondents (required for that role),
+// NULL respondent numbers on applicants, and no SourceLink self-references.
+// Add a partial unique index for at most one represented client per matter.
+// Immutability and retention require SQL triggers/privileges: Prisma's Restrict
+// prevents deleting referenced records, but not editing content or deleting leaves.
+// Backend checks remain required for current-user access on every read, complete
+// citation ownership, evidence semantics, and replacement cycles/conflicts.
