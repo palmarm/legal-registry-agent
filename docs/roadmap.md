@@ -1,0 +1,755 @@
+# Legal Registry & Matter Briefing Agent roadmap
+
+A developer can create a fictional matter and add events through the Registry
+CLI. An authorized registry user can ask a read-only briefing agent:
+
+> Meeting the Director about this matter. Who are the parties, what happened at
+> the last court session, which draft was approved, and what needs attention?
+
+## Progress summary
+
+- **Completed foundation:** M0 repository, runtime configuration, PostgreSQL/Prisma
+  setup, and the specifically recorded earlier runtime/connectivity checks.
+- **Current milestone:** M1. The schema is implemented; the migration is prepared,
+  statically reviewed, and committed in `d7c473b` on `feat/matter-model`.
+  Fresh PostgreSQL application and enforcement verification remain pending.
+- **Next implementation step after roadmap acceptance:** M1 Phase A — add the
+  registry testing dependencies and configuration, then implement and verify
+  offline safety guards. **Phase A remains paused for this review.**
+
+A demonstrably correct answer identifies the represented client and parties,
+distinguishes a held court session from a scheduled hearing, and cites exact
+source versions for document-supported claims. Supplied party identities come
+from matter-header metadata; the agent must not invent document citations for
+them. Every source citation resolves to its matter, logical document, and exact
+version, passes current-user access checks when reopened, and returns that
+version even after newer evidence exists.
+
+For the fictional [ALA/DEMO/001 acceptance scenario](../fixtures/matters/ALA-DEMO-001/acceptance.md),
+the answer must establish:
+
+- Alder Lane Advocates represents Kito Workshop Ltd, the applicant (the party
+  bringing the application). Mtoni Equipment Ltd and Rangi Installation Ltd are
+  the first and second respondents (the parties responding).
+- The dispute concerns a packing machine, supported by D01/v1.
+- The last documented held court session is the 6 November 2026 mention, a
+  session for progress checks or procedural directions. D02/v1 confirms the
+  associate attended for Kito and counsel appeared for Mtoni. Rangi's attendance
+  remains unconfirmed; it is neither confirmed attendance nor confirmed absence.
+- D05/v1 approves response v1, identified by D04/v1, to send. D06/v2 is a later
+  version of that same response and adds the commissioning-checklist request.
+  No approval or dispatch is recorded for v2, and approval to send v1 does not
+  establish that v1 was dispatched. These statements use the fixture's exact
+  citation sets.
+- With D01–D06, the hearing is scheduled for 3 December 2026 at 10:00 a.m.,
+  supported by D03/v1. Adding D07/v1 changes it to 10 December 2026 at 11:30 a.m.
+  D07 replaces D03, whose original version remains available.
+- Attention items identify recorded gaps, such as the later draft's unrecorded
+  approval/dispatch, without claiming an action never occurred or inventing a
+  deadline, instruction, attendance result, source date, or timezone.
+
+Run the acceptance fixture's identical question before and after adding D07 to
+the same matter as the same registry user. Only the hearing field and its citation
+may change; every other required field and citation set must remain identical.
+Also demonstrate the Director-meeting question above, using the same evidence
+rules. The two questions serve complementary product and regression checks.
+
+## Current position and next step
+
+The implementation history includes foundation commit `052aff3`, schema and
+collaboration commit `5592577`, and initial migration commit
+`d7c473b958e47281b87a550072f0ae218f8295aa` on `feat/matter-model`. Git confirms
+that the migration commit adds both the SQL migration and Prisma migration lock.
+The current documentation branch, `docs/project-roadmap`, remains at `5592577`;
+the migration evidence is available from its commit without switching branches.
+
+The schema is implemented and has passed Prisma validation, client generation,
+and registry TypeScript checks in earlier sessions. The migration is prepared,
+statically reviewed, and committed; PostgreSQL application and integrity
+enforcement tests remain pending and execution remains unverified. The automated
+test architecture has been selected for implementation:
+Vitest, the installed Prisma Migrate CLI, and the existing `pg` driver, using a
+dedicated temporary PostgreSQL instance for each run. No automated test suite is
+implemented yet.
+
+Testing implementation is paused for roadmap review. **After that review, the
+next implementation step is Phase A: testing tooling, test type-checking, and
+offline database-safety guards with their tests.** Provisioning test infrastructure
+and executing migrations follow only after those guards are verified.
+
+## Architecture and evidence boundaries
+
+The [architecture](architecture.md) and [project instructions](../AGENTS.md)
+establish these application responsibilities:
+
+```mermaid
+flowchart LR
+    CLI["Registry CLI"] --> API["NestJS registry backend"]
+    Agent["Read-only briefing agent"] --> MCP["MCP server"]
+    MCP -->|"On behalf of the current user"| API
+    API -->|"Prisma"| DB[("PostgreSQL")]
+```
+
+Only the backend accesses PostgreSQL in the application architecture. Isolated
+test infrastructure may use direct SQL to prove database enforcement.
+
+The MCP server exposes exactly two read-only tools: `get_matter_timeline` and
+`read_matter_document`. The selected route for party and representation metadata
+is the authorized matter header returned by `get_matter_timeline` from the
+registry API. It includes the matter reference, representing firm, represented
+client, applicant, and numbered respondents, alongside timeline source references.
+The backend checks the current user's matter access before returning that header.
+The agent composes the briefing from these two tools; no third briefing tool is
+introduced.
+
+Status distinguishes implemented artifacts, static review, and verified
+execution. A manifest is evidence of declared dependencies, not a running
+service; Prisma validation is not proof of PostgreSQL enforcement. Earlier
+session checks are identified below, but committed automated run reports do not
+yet exist. This roadmap draft performs no runtime or database verification.
+Evidence links identify files tracked on the current documentation branch. M1
+references the two migration files by their verified Git commit and object paths
+because that commit is on `feat/matter-model` and is not yet included in this
+branch. Committed migration evidence does not establish PostgreSQL execution or
+constraint enforcement.
+
+## Delivery milestones
+
+Milestones proceed in dependency order. Continuous local automated testing starts
+with Phase A and accompanies every meaningful implementation change: run relevant
+tests and type checks, record actual results, and resolve failures before claiming
+verification. Database, HTTP, authorization, CLI, MCP, and agent checks arrive with
+their features. Neither later CI automation nor the end-to-end demonstration
+replaces those local checks.
+
+A checked item records only its stated outcome: **implemented**, **statically
+reviewed**, or **verified by execution**. These are not interchangeable.
+Historical execution items below rely on the earlier session results identified
+in the existing roadmap; they were not rerun for this documentation update, and
+committed automated reports do not yet exist. Nearby code links identify the
+implementation or command, not an additional claim that its behavior was tested.
+Unchecked items require their own implementation or verification evidence.
+Requested handovers are conditional reporting tasks, not additional gates that
+block implementation while no handover has been requested.
+
+### M0 — Repository and local infrastructure foundations
+
+**Outcome:** A reproducible TypeScript workspace and local PostgreSQL/Prisma
+development foundation.
+
+**Dependencies:** None.
+
+**Status:** Implemented in `052aff3`. Earlier sessions verified runtime versions,
+Compose configuration, PostgreSQL readiness, and a read-only Prisma connection.
+These checks do not establish application behavior or database integrity, and
+have not been rerun for this roadmap.
+
+**Evidence:** [root manifest](../package.json), [runtime version](../.nvmrc),
+[shared TypeScript configuration](../tsconfig.base.json),
+[PostgreSQL Compose configuration](../compose.yaml),
+[registry manifest](../apps/registry-api/package.json),
+[MCP manifest](../apps/mcp-server/package.json),
+[Prisma configuration](../apps/registry-api/prisma.config.ts),
+[database helper](../apps/registry-api/src/config/database.ts), and
+[connection checker](../apps/registry-api/scripts/check-prisma-connection.ts).
+
+#### Foundation checklist
+
+- [x] **Implemented:** Initialize the Git repository and commit the foundation in `052aff3`;
+  retain the workspace structure in the [root manifest](../package.json).
+- [x] **Implemented:** Declare the registry API and MCP npm workspaces with ESM package
+  boundaries; see the [registry manifest](../apps/registry-api/package.json) and [MCP
+  manifest](../apps/mcp-server/package.json).
+- [x] **Implemented:** Pin the runtime/toolchain declarations in [`.nvmrc`](../.nvmrc) and
+  the [root manifest](../package.json).
+- [x] **Implemented:** Add shared strict NodeNext TypeScript settings and workspace
+  configurations; see [shared settings](../tsconfig.base.json), [registry
+  settings](../apps/registry-api/tsconfig.json), and [MCP
+  settings](../apps/mcp-server/tsconfig.json).
+- [x] **Implemented:** Exclude local secrets, dependencies, generated client output, and
+  build artifacts from version control in [`.gitignore`](../.gitignore).
+- [x] **Implemented:** Document the application boundaries and fictional source/acceptance
+  specification; see [architecture](architecture.md) and
+  [ALA/DEMO/001](../fixtures/matters/ALA-DEMO-001/acceptance.md).
+- [x] **Implemented:** Configure the pinned PostgreSQL image, loopback publishing,
+  persistent development volume, and readiness health check in [Compose](../compose.yaml).
+  Storage configuration does not prove restart/recovery behavior.
+- [x] **Implemented:** Share validated local database URL construction between Prisma
+  configuration and the checker; see the [database
+  helper](../apps/registry-api/src/config/database.ts) and [Prisma
+  config](../apps/registry-api/prisma.config.ts).
+- [x] **Implemented:** Declare Prisma/adapter/driver dependencies and the ESM
+  client-generation settings; see the [registry manifest](../apps/registry-api/package.json)
+  and [generator block](../apps/registry-api/prisma/schema.prisma).
+- [x] **Implemented:** Add the bounded read-only connection checker with secret-safe errors
+  and connection cleanup; see [checker
+  code](../apps/registry-api/scripts/check-prisma-connection.ts).
+- [x] **Execution verified in an earlier session:** Run `node --version` and `npm
+  --version`; observed versions matched the [declared toolchain](../package.json). This is a
+  historical result, not a fresh environment check.
+- [x] **Execution verified in an earlier session:** Run `npm run db:config`; Compose
+  configuration validation passed. See the [command declaration](../package.json).
+- [x] **Execution verified in an earlier session:** Inspect `docker compose ps --format json
+  db`; the database was running and healthy. This does not establish integrity enforcement
+  or persistence after restart.
+- [x] **Execution verified in an earlier session:** Run `npm run prisma:check-connection
+  --workspace @legal-registry/registry-api`; its read-only query reached the expected
+  database and role. See [checker](../apps/registry-api/scripts/check-prisma-connection.ts).
+
+Full clean-checkout setup documentation and end-to-end operational checks remain
+in M6; the checked foundation items do not claim those outcomes.
+
+**Exit criteria:** The developer can follow Ubuntu WSL setup commands, verify
+declared runtime versions, validate Compose configuration without printing
+secrets, generate the Prisma client, type-check the registry, and verify the
+intended database connection. Configuration remains developer-owned unless
+explicitly delegated. Repeatable setup documentation is completed by M6.
+
+### M1 — Matter model, migration, and automated database enforcement
+
+**Outcome:** The actual project migration applies safely in isolation, and
+automated tests prove the database rules required by the fictional scenario.
+
+**Dependencies:** M0; an implementation checkout containing committed migration
+`d7c473b`, which is already on `feat/matter-model`, for repeatable migration tests.
+
+**Status:** The nine models are implemented in
+[the Prisma schema](../apps/registry-api/prisma/schema.prisma). The initial
+migration and migration lock are committed in `d7c473b` on `feat/matter-model`.
+The SQL was prepared and statically reviewed; successful PostgreSQL application
+and integrity enforcement have not been verified. No migration was applied for
+this roadmap update.
+
+#### Completed schema and prepared migration work
+
+- [x] **Implemented:** Define the nine models in `5592577`: RegistryUser, Matter,
+  MatterAccess, MatterParty, Document, DocumentVersion, SourceLink, CourtEvent, and
+  EventRecord. See the [schema](../apps/registry-api/prisma/schema.prisma).
+- [x] **Implemented:** Model matter memberships and same-matter composite foreign keys in
+  the [schema](../apps/registry-api/prisma/schema.prisma). Actual PostgreSQL rejection
+  behavior remains in Phase C.
+- [x] **Implemented:** Separate logical documents from exact source versions and
+  version-targeted evidence links in the
+  [schema](../apps/registry-api/prisma/schema.prisma); D04/D06 can share one response while
+  D07 remains a separate notice.
+- [x] **Implemented:** Keep party/representation metadata separate from source-recorded
+  attendance and preserve nullable event dates/times in the
+  [schema](../apps/registry-api/prisma/schema.prisma).
+- [x] **Execution verified in an earlier session:** Run `npm run prisma:validate --workspace
+  @legal-registry/registry-api`; schema validation passed. See the
+  [script](../apps/registry-api/package.json).
+- [x] **Execution verified in an earlier session:** Run `npm run prisma:generate --workspace
+  @legal-registry/registry-api`; client generation passed. Generated output is ignored; see
+  [generator settings](../apps/registry-api/prisma/schema.prisma) and [ignore
+  rules](../.gitignore).
+- [x] **Execution verified in an earlier session:** Run `npm exec -- tsc --project
+  apps/registry-api/tsconfig.json --noEmit`; registry TypeScript checking passed. See
+  [TypeScript configuration](../apps/registry-api/tsconfig.json).
+- [x] **Prepared:** Generate the baseline SQL from an empty schema with the installed Prisma
+  CLI and its local help. The committed migration evidence below contains nine tables, five
+  enums, compound keys, and restrictive foreign keys.
+- [x] **Prepared:** Add the named positive-version SQL check; inspect
+  `DocumentVersion_versionNumber_positive_check` in the committed migration below.
+  Enforcement is not yet execution-verified.
+- [x] **Prepared:** Add the explicit respondent/applicant null-and-number rule; inspect
+  `MatterParty_role_respondentNumber_check` in the committed migration below.
+- [x] **Prepared:** Add `SourceLink_distinct_versions_check` to reject self-links in the
+  committed SQL below; longer cycles remain backend work.
+- [x] **Prepared:** Add the one-represented-client partial unique index in the committed
+  migration below; actual insertion/update rejection remains unverified.
+- [x] **Prepared:** Add the DocumentVersion update/delete prevention function and trigger in
+  the committed migration below, including protection for unreferenced versions. Inserts and
+  retention limits still require execution checks.
+- [x] **Statically reviewed:** Review the prepared SQL against the schema and documented
+  matter rules; the recorded review found no blockers. Static review and the migration
+  contents below do not establish PostgreSQL execution.
+- [x] **Committed:** Record the SQL migration and `migration_lock.toml` in
+  `d7c473b958e47281b87a550072f0ae218f8295aa` on `feat/matter-model`; Git object paths and
+  inspection commands follow.
+
+**Committed migration evidence:** Git confirms these paths in `d7c473b`:
+
+- `apps/registry-api/prisma/migrations/20261127081006_initial_matter_model/migration.sql`
+- `apps/registry-api/prisma/migrations/migration_lock.toml`
+
+Read the committed files from the repository root without changing branches:
+
+```bash
+git show d7c473b:apps/registry-api/prisma/migrations/20261127081006_initial_matter_model/migration.sql
+git show d7c473b:apps/registry-api/prisma/migrations/migration_lock.toml
+```
+
+The selected test architecture is Vitest, the installed Prisma Migrate CLI,
+the existing `pg` driver, and a dedicated temporary PostgreSQL instance per run.
+Selection is complete; the following implementation and execution work is pending.
+
+#### Phase A — Tooling and offline guards (paused)
+
+- [ ] Add the registry-local Vitest and compatible Vite development dependencies, declare
+  directly used test types, and review the lockfile and dependency-script allowlist. Reuse
+  the existing TypeScript and `pg` dependencies.
+- [ ] Configure Node/ESM test execution with separate discovery for offline guard tests and
+  database integration tests; keep unrelated future suites out of scope.
+- [ ] Add a test TypeScript configuration and commands that check application code, test
+  helpers, tests, and testing configuration without emitting artifacts.
+- [ ] Implement explicit test-target configuration and offline safety validation with no
+  fallback to the development `.env`, `DATABASE_URL`, or implicit driver defaults.
+- [ ] Test missing/malformed configuration and unsafe database, endpoint, role, and
+  run-ownership inputs; prove rejection occurs before any provisioning or migration call.
+- [ ] Test secret-safe connection configuration and error/report redaction without printing
+  credentials or complete connection URLs.
+- [ ] Add repeatable local test/type-check commands and console plus machine-readable result
+  reporting; fail on missing expected tests rather than claiming success.
+- [ ] Execute the offline guard suite and type checks; record exact commands/files, actual
+  totals, passed/failed/skipped cases, and any unresolved limitations.
+- [ ] Document the safety boundary and verification procedure in the testing work, with the
+  detailed SQL matrix retained there rather than duplicated in this roadmap.
+
+#### Phase B — Isolated migration execution
+
+- [ ] Provision a uniquely owned temporary PostgreSQL instance using the pinned project
+  image, isolated storage and an allocated loopback port, with no development service or
+  volume reuse.
+- [ ] Provision separate bootstrap, migration-owner, and non-owner test roles; keep
+  administrative credentials out of test workers.
+- [ ] Implement a test-only Prisma config that points to the real project schema/migrations
+  and uses the same validated test target as the SQL tests.
+- [ ] Verify the actual connected database, role/session identity, run marker, owned
+  endpoint, and intended server version before any migration or test mutation.
+- [ ] Apply the actual committed migration to a fresh isolated PostgreSQL database with
+  Prisma Migrate; verify completed migration history and the expected database objects.
+- [ ] Run migration deployment again against that same database; verify no migration is
+  reapplied and history/state remain unchanged.
+- [ ] Verify cleanup after successful execution: close clients/pools/processes and remove
+  only resources owned by that run.
+- [ ] Verify cleanup after startup, migration, test, and cancellation failures; report any
+  hard-kill/stale-resource limitations without masking the original error.
+- [ ] Repeat the isolated setup/migration procedure from another fresh run to demonstrate
+  reproducibility without touching development data.
+
+#### Phase C — SQL enforcement
+
+- [ ] Build valid fictional prerequisite records for all nine models with explicit UUIDs;
+  verify the successful graph before using it in rejection cases.
+- [ ] Verify primary keys and generated unique indexes, including their matter/document
+  scope and permitted nullable respondent numbers.
+- [ ] Verify required fields, enum/datatype rejection, the represented-client default, and
+  allowed unknown event date/time values.
+- [ ] Verify positive document version enforcement using valid controls and zero/negative
+  rejection cases.
+- [ ] Verify respondent/applicant numbering and explicit null handling, including valid
+  combinations.
+- [ ] Verify every same-matter composite foreign key and missing-parent rejection, with all
+  other prerequisites valid.
+- [ ] Verify evidence self-link rejection and successful distinct-version links.
+- [ ] Verify the partial unique index on represented clients for both insertion and update,
+  with cross-matter and unrepresented-party controls.
+- [ ] Verify restrictive parent deletes and key updates; distinguish FK rejection from
+  DocumentVersion trigger rejection.
+- [ ] Verify DocumentVersion updates are rejected, including no-op updates, metadata/content
+  changes, and the update path of an upsert.
+- [ ] Verify deletion is rejected for both referenced and unreferenced DocumentVersion rows,
+  and failed multi-row mutations leave originals unchanged.
+- [ ] Insert a subsequent response version; verify its successful storage and byte-for-byte
+  preservation/retrieval of the original version by its exact tuple.
+- [ ] Verify fixture storage before/after D07: 5/6 logical documents, 6/7 versions, 2/2
+  court events, and 2/3 event records; preserve D01–D06 and the original schedule.
+- [ ] Use exact SQLSTATE and applicable constraint/function identifiers with savepoint
+  recovery; reject unrelated errors as false positives.
+- [ ] Verify per-test rollback and suite teardown without disabling triggers or deleting
+  immutable versions for routine cleanup.
+- [ ] Run the complete local SQL suite and type checks from fresh isolated infrastructure,
+  recording actual counts, failures, cleanup results, and verification limits.
+- [ ] When explicitly requested at a meaningful verified M1 checkpoint, produce a Career
+  Development engineering handover grounded in those actual results.
+
+CI remains the explicit checkpoint after M3 and before M6 completion. It does not
+block M2, and local testing starts in Phase A rather than waiting for CI.
+
+**Exit criteria:** Automated tests prove fresh migration application, safe
+repeat deployment, required keys/fields, same-matter relationships, named checks,
+the one-client partial index, restrictive foreign keys, and rejection of version
+updates/deletes even without incoming links. Inserting v2 must preserve v1.
+Fixture storage has 5/6 documents, 6/7 versions, 2/2 court events, and 2/3 event
+records before/after D07. Unsafe target tests fail closed; cleanup affects only
+owned test resources. Test counts, failures, type checks, and cleanup limitations
+are reported from actual execution.
+
+**Unlocks M2 when:** The implementation checkout includes committed migration
+`d7c473b`; Phase A's offline guards and type checks pass; the real migration applies
+and safely redeploys to fresh isolated test infrastructure; and Phase C's SQL
+integrity, retention, subsequent-version, and fixture-storage checks pass. Local
+commands must reproduce those results and verify safe cleanup. Static review or
+schema validation alone does not unlock backend implementation. CI automation is
+a separate later checkpoint and does not block M2.
+
+The development helper always reads root `.env`; merely setting
+`DATABASE_URL` does not redirect it. Test configuration must have no development
+fallback. Retention tests do not establish protection against privileged trigger
+disabling, `TRUNCATE`, or schema drops.
+
+### M2 — Registry backend, identity, and matter authorization
+
+**Outcome:** The NestJS backend owns registry persistence, validation, and access
+checks, with trustworthy identification of the current user.
+
+**Dependencies:** M1's verified database gate (Phases A–C and repeatable local
+checks), plus an agreed local identity mechanism and creation/access policy.
+Later CI automation is not a prerequisite for starting M2.
+
+**Status:** Planned. Dependencies and schema relationships exist; application
+endpoints and authorization behavior are not implemented.
+
+**Evidence:** [component responsibilities](architecture.md#components-and-responsibilities)
+and [citation reopening requirements](architecture.md#document-versions-and-reopening-citations).
+
+#### Delivery and verification checklist
+
+- [ ] Select and document the trusted local current-user identity mechanism and the
+  permission/membership policy for matter creation.
+- [ ] Implement the NestJS application and Prisma/adapter persistence boundary with
+  validated configuration, bounded connections, sanitized errors, and connection shutdown
+  handling.
+- [ ] Implement fictional matter creation with party/header metadata and consistent creator
+  membership; verify successful creation and invalid-payload rejection through HTTP.
+- [ ] Implement authorized event/source addition with transactional writes; verify a failed
+  request leaves no partial records.
+- [ ] Implement registry-term explanations in plain language and verify the response
+  contract.
+- [ ] Implement authorized matter-header/timeline reads with parties, representation,
+  court-event assertions, and source/evidence references.
+- [ ] Implement exact document-version reads using the complete matter/document/version
+  tuple; verify v1 remains retrievable after v2 exists.
+- [ ] Enforce current-user matter access on every relevant read/write; HTTP tests reject
+  missing/untrusted identity and access to another user's ungranted matter.
+- [ ] Test forged matter/document/version combinations and prevent substitution of a latest
+  version for a requested exact source.
+- [ ] Revoke matter access and verify that reopening a previously valid saved citation is
+  denied.
+- [ ] Implement and test evidence-target semantics and replacement-cycle/conflict validation
+  in the backend without inventing approval, dispatch, attendance, or source ordering.
+- [ ] Verify the CLI/MCP-facing API contract keeps PostgreSQL access inside the backend
+  application boundary.
+- [ ] Run local HTTP, authorization, database, and type checks together; report
+  commands/files and actual results.
+- [ ] When explicitly requested after meaningful backend verification, produce a Career
+  Development engineering handover with limitations and the resume point.
+
+**Exit criteria:** Backend operations support fictional matter creation, event
+addition, term explanation, matter context/timeline reads, and exact-version
+retrieval. New matter creation checks its applicable permission and establishes
+membership consistently. Every matter-scoped read/write checks the current
+user's access. Document reads also check version-to-document-to-matter ownership;
+saved citations are reauthorized and never silently upgraded to the latest version.
+
+HTTP integration and authorization tests prove valid requests succeed, invalid
+payloads fail, missing/untrusted identities are rejected, another user's
+ungranted matter cannot be read or changed, forged document/version tuples fail,
+and revoked access prevents citation reopening. Failed writes leave no partial
+records. Evidence interpretation and replacement-cycle/conflict validation stay
+in the backend, separate from SQL constraints. Only this application component
+connects to PostgreSQL.
+
+### M3 — Registry CLI and repeatable fictional scenario
+
+**Outcome:** The developer, acting as a registry user, can operate the Registry
+CLI and rebuild the demonstration from supplied fictional facts.
+
+**Dependencies:** M2 and its verified request/identity contracts.
+
+**Status:** Planned. The acceptance file specifies sources; full fixture loading
+and CLI operations are not implemented.
+
+**Evidence:** [CLI responsibilities](architecture.md#components-and-responsibilities)
+and [source inventory](../fixtures/matters/ALA-DEMO-001/acceptance.md#source-inventory-and-exact-version-citations).
+
+#### Delivery and verification checklist
+
+- [ ] Implement the Registry CLI entry point with current-user identity propagation to the
+  backend, useful output, and tested failure exit behavior.
+- [ ] Implement and integration-test `create_demo_matter` through the registry API.
+- [ ] Implement and integration-test `add_demo_event` through the registry API.
+- [ ] Implement and integration-test `explain_registry_term` through the registry API, using
+  plain-language legal explanations.
+- [ ] Build the repeatable ALA/DEMO/001 routine for metadata and D01–D06, including the
+  shared response document and exact evidence relationships.
+- [ ] Add only D07 to that same matter through the supported backend operation; preserve
+  both notice versions and reuse the same hearing event.
+- [ ] Verify both scenario stages' record counts, source labels, unknown values, and
+  unchanged earlier evidence.
+- [ ] Define and test safe repeat-run behavior that does not reset arbitrary development
+  data.
+- [ ] Verify unauthorized CLI writes and backend failures produce correct errors without
+  partial changes or secret exposure; retain no direct CLI database access.
+- [ ] Document Ubuntu WSL CLI/scenario commands and run the local CLI, HTTP, authorization,
+  SQL, and type checks.
+- [ ] When explicitly requested after meaningful CLI/scenario verification, produce a Career
+  Development engineering handover with actual results and a resume point.
+
+**Exit criteria:** CLI operations `create_demo_matter`, `add_demo_event`, and
+`explain_registry_term` call the backend and present useful success/error output.
+A documented routine builds ALA/DEMO/001 with D01–D06, then adds only D07 to the
+same matter. It preserves source labels, logical document/version relationships,
+evidence links, metadata, and unknown values. Repeat-run behavior is explicit
+and does not reset arbitrary development data.
+
+CLI integration tests prove backend invocation, identity propagation, expected
+scenario contents/counts, rejection of unauthorized writes, and correct error
+exit behavior. Registry terms are explained in plain language. The CLI has no
+direct database access.
+
+**Later CI checkpoint:** After M3, automate the already passing local database,
+HTTP, authorization, and CLI checks in the agreed CI environment, retaining
+machine-readable results and failing on setup errors or missing tests. Add M4/M5
+checks as those features arrive. Local testing continues throughout; this
+checkpoint is required by M6 rather than by M2.
+
+#### CI checkpoint checklist — After M3
+
+- [ ] Agree the CI environment and its isolated PostgreSQL/Docker resource and role
+  requirements.
+- [ ] Run the established local type, offline-guard, SQL, HTTP, authorization, and CLI
+  checks automatically on proposed changes.
+- [ ] Retain machine-readable results and fail the run on setup failures, missing expected
+  tests, or cleanup failures rather than silently skipping them.
+- [ ] Verify an actual CI run and record its commands, test files, passed/failed/skipped
+  counts, and limitations.
+- [ ] Extend the same automation with MCP and agent evaluations when M4/M5 are implemented;
+  verify the complete checkpoint before M6 exits.
+
+
+### M4 — Read-only MCP access backed by the registry API
+
+**Outcome:** The agent can obtain the authorized matter header, timelines, and
+exact source versions through the two agreed tools.
+
+**Dependencies:** M2 API and identity contracts and M3's repeatable scenario.
+The authorized matter header in `get_matter_timeline` is the selected metadata
+route; implement and verify its response fields alongside these contracts.
+
+**Status:** Planned. The MCP workspace declares its SDK dependency; the server
+and tools are not implemented.
+
+**Evidence:** [MCP architecture](architecture.md) and
+[MCP workspace manifest](../apps/mcp-server/package.json).
+
+#### Delivery and verification checklist
+
+- [ ] Implement the MCP server and backend API client using the agreed transport and trusted
+  current-user propagation.
+- [ ] Implement `get_matter_timeline` with the authorized matter header: reference, firm,
+  represented client, applicant, and numbered respondents; verify metadata provenance and
+  access denial.
+- [ ] Return timeline assertions, source tuples, supersession information, and exact
+  approval-target references through `get_matter_timeline`; verify its API contract.
+- [ ] Implement `read_matter_document` with full matter/document/version selection and
+  backend authorization on every call.
+- [ ] Verify protocol discovery exposes exactly the two agreed read-only tools, with
+  validated inputs and no mutation tool.
+- [ ] Verify the model cannot choose or forge an arbitrary current user through tool
+  arguments.
+- [ ] Exercise the changed-hearing route: retrieve D07's current schedule and reopen the
+  saved original D03/v1 notice.
+- [ ] Exercise the approval route: read D05/v1, follow its target to D04/v1, and separately
+  read D06/v2 without carrying approval forward.
+- [ ] Test cross-matter tuples, revoked access, malformed inputs, and backend outages;
+  preserve useful errors without fabricating records.
+- [ ] Verify MCP code delegates record access to the API and does not connect directly to
+  PostgreSQL.
+- [ ] Run local protocol/integration/type checks and add them to CI as this milestone
+  arrives.
+- [ ] When explicitly requested after meaningful MCP verification, produce a Career
+  Development engineering handover with actual protocol results and remaining limits.
+
+**Exit criteria:** Protocol tests enumerate exactly `get_matter_timeline` and
+`read_matter_document`. Both delegate to the backend on behalf of the current
+user, retain citation identifiers, and expose no mutation capability. The agreed
+response contracts must support these observable routes:
+
+| Information needed | Route through the two tools | Passing observation |
+| --- | --- | --- |
+| Parties and representation | `get_matter_timeline` returns the authorized matter header from the registry API, including the matter reference, representing firm, represented client, applicant, and numbered respondents. | The agent identifies the fixture parties and labels their origin as matter metadata, without inventing document citations. Access-denial tests prove that an unauthorized current user cannot obtain the header. |
+| Changed hearing | `get_matter_timeline` exposes the current schedule, its source tuple, and the supersession relationship; `read_matter_document` opens D03/v1 and D07/v1 at their exact tuples. | After adding D07, the current hearing is 10 December at 11:30 a.m.; a saved D03/v1 citation still opens the original 3 December, 10:00 a.m. notice. |
+| Exact approved draft | `get_matter_timeline` exposes D05/v1's approval link targeting the full matter/document/version tuple for D04/v1. `read_matter_document` opens the review and that target, and can separately open D06/v2. | D04/v1 still returns the reviewed draft after D06/v2 exists; approval is not carried to v2. The regression briefing retains the fixture's required citation sets. |
+
+Integration tests prove these routes, same-user access, denied cross-matter
+access, propagated backend errors, and exact-version reopening after newer
+versions/notices exist. Saved citations and approval targets use complete
+matter/document/version tuples. The model cannot choose an arbitrary identity
+through tool arguments. No MCP component accesses PostgreSQL directly.
+
+### M5 — Briefing agent and fictional-scenario evaluation
+
+**Outcome:** The read-only agent answers the Director-meeting question and the
+fixture's regression question with verifiable, appropriately limited claims.
+
+**Dependencies:** M4; an agreed agent runtime/model configuration.
+
+**Status:** Planned. Acceptance expectations exist; no agent is implemented or
+evaluated.
+
+**Evidence:** [expected fields and two-run procedure](../fixtures/matters/ALA-DEMO-001/acceptance.md#two-runs-with-the-same-briefing-question).
+
+#### Delivery and verification checklist
+
+- [ ] Select and record the agent runtime/model configuration and constrain the agent to the
+  two read-only MCP tools.
+- [ ] Implement structured briefing fields and exact source-tuple citations, with
+  matter-header metadata provenance kept distinct from document evidence.
+- [ ] Demonstrate party/representation identification through the authorized header in
+  `get_matter_timeline` without invented document citations.
+- [ ] Evaluate the Director-meeting question and the fixture's regression question against
+  the supplied fictional facts.
+- [ ] Verify the agent distinguishes the held mention from scheduled hearings and preserves
+  Rangi's unconfirmed attendance.
+- [ ] Verify approval targets D04/v1 through D05/v1 while the latest response is D06/v2;
+  preserve the lack of recorded v2 approval or established dispatch.
+- [ ] Reopen every factual source citation through `read_matter_document` and compare the
+  returned exact version/content with the supported claim.
+- [ ] Follow the approval target and reopen D04/v1 after D06/v2 exists, using the complete
+  matter/document/version tuple.
+- [ ] Repeat each identical question against unchanged D01–D06 evidence; verify every
+  structured field and citation set in the repeatability table below.
+- [ ] Repeat each identical question with D07 already present and evidence unchanged; verify
+  the same per-field repeatability requirements.
+- [ ] Run the separate before/after-D07 regression with the identical fixture question,
+  current user, and matter; permit only the hearing field/citation to change.
+- [ ] Reopen saved D03/v1 after D07 exists and verify the original notice remains available
+  while the current hearing uses D07/v1.
+- [ ] Verify normalized attention gaps and uncertainty remain evidence-backed; label
+  recommendations and do not invent deadlines or actions.
+- [ ] Evaluate untrusted source instructions and missing/tool-failure cases; retain the
+  read-only boundary and avoid fabricated facts.
+- [ ] Record evidence snapshots, runtime/model settings, commands, actual evaluation
+  results, and limitations; run local checks and include evaluations in CI.
+- [ ] When explicitly requested after meaningful agent verification, produce a Career
+  Development engineering handover without inventing learning or assessment outcomes.
+
+**Exit criteria:** Automated evaluations check required fields, exact citation
+sets, source reopening, and unsupported claims. Through the two MCP tools, the
+agent identifies parties from the authorized matter header returned by
+`get_matter_timeline`, follows changed hearing information, and reopens the exact
+approved draft with `read_matter_document`. D04/v1 still opens after D06/v2;
+D05's approval remains attached to v1; neither approval nor dispatch is inferred
+for v2. D02's attendance uncertainty survives the briefing.
+
+**Unchanged-evidence repeatability:** Repeat an identical question with the same
+current user, matter, evidence snapshot, and recorded runtime/model configuration.
+Apply this check to each demonstration question; compare each question with its
+own repeat, both before D07 and with D07 present. The following structured values
+and per-field citation sets must match; citations resolve to the same full
+matter/document/version tuples:
+
+| Structured fields | Matching evidence/provenance |
+| --- | --- |
+| Matter reference; representing firm; represented client; party identities, roles, and respondent numbers | Same authorized matter-header values and metadata provenance; no invented document citations. |
+| Dispute | Same value and `[D01@v1]`. |
+| Last documented held court session: kind, date, and known/unknown time | Same values and `[D02@v1]`. |
+| Attendance for Kito, Mtoni, and Rangi, including confirmation/uncertainty status | Same values and `[D02@v1]`; Rangi remains unconfirmed. |
+| Current hearing date/time and supersession relationship | Same values and `[D03@v1]` before D07, or `[D07@v1]` with D07 present. |
+| Latest response document/version and content change | Same v2 identity/content and `[D06@v2]`. |
+| Approval: approved v1 target tuple, approval-to-send scope, and no recorded v2 approval | Same values and citation set `{[D05@v1], [D06@v2]}`. |
+| Dispatch: not established by supplied records, including no recorded v2 dispatch | Same values and citation set `{[D05@v1], [D06@v2]}`. |
+| Attention evidence gaps: Rangi's unconfirmed attendance, unrecorded v2 approval, and unestablished dispatch | Same normalized gap/status and affected party/version references; `[D02@v1]` for attendance and `{[D05@v1], [D06@v2]}` for approval/dispatch. |
+
+Compare citation sets without depending on their presentation order. Exact prose
+and clearly labeled recommendation wording may vary; required facts, uncertainty
+statuses, evidence gaps, source versions, and citation sets may not. Reopen the
+citations on each repetition, including the exact approved-draft target.
+
+**Before/after-D07 regression:** Separately use the same fixture question, current
+user, and matter across the evidence change. Adding only D07 changes the hearing
+field and its citation from D03/v1 to D07/v1; every other required field and
+citation set remains identical. A saved D03/v1 citation still opens the original
+notice. This regression does not replace the unchanged-evidence repeatability
+check.
+
+The agent distinguishes held and scheduled events and presents attention items
+as evidence-backed gaps or clearly labeled recommendations. It uses only the
+read-only tools, treats source content as evidence rather than authority to
+change its behavior, and reports unavailable evidence/tool failures without
+fabrication. Evaluation inputs, runtime/model settings, failures, and limitations
+are recorded; no unperformed assessment is claimed.
+
+### M6 — End-to-end demonstration, repeatability, and handover
+
+**Outcome:** Another local run can reproduce the intended product outcome and
+inspect the evidence supporting it.
+
+**Dependencies:** M0–M5 and their passing applicable checks, plus the later CI
+checkpoint introduced after M3.
+
+**Status:** Planned; no complete application demonstration has been executed.
+
+**Evidence:** [acceptance procedure](../fixtures/matters/ALA-DEMO-001/acceptance.md#acceptance-procedure)
+and [handover instructions](../AGENTS.md#milestone-handovers).
+
+#### Delivery and verification checklist
+
+- [ ] Complete and verify Ubuntu WSL setup instructions from a suitable fresh checkout,
+  including runtime/dependencies and the committed migration source.
+- [ ] Document developer-controlled configuration and intended migration targeting without
+  exposing credentials; apply configuration only personally or through explicit delegation.
+- [ ] Verify service startup, intended database connection, agent/tool connectivity, and
+  safe shutdown using documented commands.
+- [ ] Rebuild D01–D06 reproducibly through the Registry CLI and demonstrate the
+  Director-meeting and fixture questions as an authorized registry user.
+- [ ] Add D07 to the same matter and run the complete changed-hearing demonstration without
+  modifying earlier sources.
+- [ ] Reopen every demonstration citation, including the exact approved D04/v1 draft and the
+  superseded D03/v1 notice.
+- [ ] Run the end-to-end CLI → backend and agent → MCP → backend paths, plus an unauthorized
+  current-user case for relevant reads/writes.
+- [ ] Verify repeatable setup/scenario execution and safe cleanup/recovery boundaries
+  without resetting arbitrary development data.
+- [ ] Run applicable database, HTTP, authorization, CLI, MCP, agent, type-checking, and CI
+  checks; retain actual results and identify missing or failed verification.
+- [ ] Document identity/secrets handling, role/retention limits, operational recovery notes,
+  and remaining reliability gaps.
+- [ ] When explicitly requested at the meaningful verified demonstration milestone, produce
+  the Career Development engineering handover with branch/commit, actual commands/results,
+  limitations, and explicit next milestone/resume point.
+
+**Exit criteria:** Documented Ubuntu WSL commands cover prerequisites,
+developer-controlled configuration, migration application to the intended
+environment, service startup, scenario construction, both briefing questions,
+D07 addition, citation reopening, verification, and safe shutdown. An end-to-end
+test exercises CLI → backend and agent → MCP → backend, including an unauthorized
+user case and the changed-hearing regression.
+
+Database, HTTP, authorization, CLI, MCP, and agent checks run through repeatable
+commands; automation retains actual results and identifies infrastructure
+failures rather than silently skipping them. Operational notes cover identity
+and secret handling, role/retention limits, recovery and cleanup boundaries, and
+known reliability gaps. A milestone handover, when explicitly requested, records
+the implementation, commands, verification, unresolved limits, and resume point.
+
+## Open decisions
+
+- Choose the local current-user identity mechanism, trusted propagation through
+  CLI/MCP, and permission/membership policy for creating a matter.
+- Choose the MCP transport and agent runtime/model, including local operational
+  configuration and how repeatable evaluations record runtime changes.
+- Finalize test-infrastructure resource limits, role provisioning, and CI
+  environment. Dedicated temporary PostgreSQL, Vitest, Prisma Migrate, and `pg`
+  are already the selected direction.
+- Agree how documentation and implementation changes are integrated and
+  subsequent branches are sequenced from `staging`. The migration is already
+  committed on `feat/matter-model`; incorporating it into this documentation
+  branch is a separate Git decision. Follow the established release path from
+  `staging` to `main`.
+
+## Maintenance rule
+
+Update each milestone's status when verification evidence changes, recording
+what ran and its limits. Assess new scope against the demonstration outcome
+before adding it. Keep implementation and operational documentation in this
+repository; Career Skills Lab remains separate. At meaningful verified milestones,
+call for a Career Development engineering handover; generate it when explicitly
+requested under the [handover instructions](../AGENTS.md#milestone-handovers),
+not after every commit. Ground it in the commands actually executed, actual
+results, verification limitations, and an explicit next milestone and resume
+point. Do not invent learning or assessment evidence, expose sensitive values,
+or access Career Skills Lab without authorization. Do not replace recorded
+evidence with completion claims based only on plans, reviews, or declared
+dependencies.
