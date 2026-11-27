@@ -6,7 +6,11 @@
   "scripts": {
     "prisma:validate": "prisma validate --config prisma.config.ts",
     "prisma:generate": "prisma generate --config prisma.config.ts",
-    "prisma:check-connection": "node scripts/check-prisma-connection.ts"
+    "prisma:check-connection": "node scripts/check-prisma-connection.ts",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "typecheck:test": "tsc --project tsconfig.test.json --noEmit",
+    "test:offline": "vitest run --config vitest.config.ts",
+    "test:database": "vitest run --config vitest.database.config.ts"
   },
   "dependencies": {
     "@nestjs/common": "12.6.0",
@@ -19,6 +23,8 @@
     "rxjs": "7.8.2"
   },
   "devDependencies": {
-    "prisma": "7.10.1"
+    "prisma": "7.10.1",
+    "vite": "8.4.0",
+    "vitest": "5.1.2"
   }
 }
