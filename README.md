@@ -134,91 +134,30 @@ or agent entry point yet.
 
 ## Getting started
 
-### Prerequisites and dependency setup
+Ubuntu WSL is the local development environment. Use the Node.js and npm
+versions declared in [.nvmrc](.nvmrc) and [package.json](package.json). Docker
+Engine and Docker Compose v2 are required only for database work.
 
-Ubuntu WSL is the local development environment. Use the Node.js version in
-[.nvmrc](.nvmrc) and the npm version declared in [package.json](package.json).
-Docker Engine access and the Docker Compose v2 plugin with `up --wait` support
-are needed for development database work, not for offline tests.
-
-Run commands from the repository root. If using an existing nvm installation:
+From the repository root, with nvm already installed:
 
 ```bash
 nvm install
 nvm use
 node --version
 npm --version
-```
-
-Confirm both versions against the repository declarations; do not assume the
-bundled npm version matches. A conservative lockfile installation entry point is:
-
-```bash
 npm ci --ignore-scripts
 ```
 
-This deliberately suppresses dependency lifecycle execution. Preserve the root
-allowlist and assess any required script separately. Existing local installation
-and checks have recorded results; this complete fresh-checkout procedure has
-not yet been verified. In particular, ignored Prisma output must be generated
-explicitly when needed, and clean CI generation is still an assessment task.
+Confirm both versions against the declarations and preserve lifecycle-script
+restrictions. The complete fresh-checkout installation and Prisma generation
+procedure remains unverified.
 
-### Optional development database setup
-
-Configuration is developer-owned. Review [.env.example](.env.example) and
-[compose.yaml](compose.yaml) before creating a private root `.env`. Copy only
-when no file already exists, then restrict its permissions:
-
-```bash
-if [ ! -e .env ]; then cp .env.example .env; fi
-chmod 600 .env
-```
-
-Replace every placeholder with reviewed local settings and set a private
-password without printing or committing it. The example currently sets port
-`5433` while its comment reserves that port for LessonForge; Compose defaults to
-`5434`. Choose an explicit nonconflicting development port before proceeding.
-The example's password-generation comment expects an empty value, whereas the
-current template contains a placeholder; it is not a ready-to-run setup script.
-The existing connection checker expects database `legal_registry_dev` and role
-`legal_registry`; align settings with that check or review the mismatch first.
-
-After reviewing those settings and confirming Docker/Compose availability:
-
-```bash
-npm run db:config
-npm run db:up
-npm run db:status
-```
-
-These commands quietly validate Compose configuration, start/wait for the
-development service, and display its status. Earlier foundation work recorded
-readiness and read-only connectivity checks; a new machine still needs its own
-verification. `npm run db:down` stops the Compose stack while retaining its named
-development volume. Changing the environment password does not reset a user in
-an already initialized volume.
-
-### Prisma configuration and generation
-
-The current [Prisma config](apps/registry-api/prisma.config.ts) reads root `.env`
-through the development helper even for generation. Setting `DATABASE_URL` does
-not redirect that helper. After the developer verifies that configuration:
-
-```bash
-npm run prisma:validate --workspace @legal-registry/registry-api
-npm run prisma:generate --workspace @legal-registry/registry-api
-```
-
-These validate the schema and generate the ignored client; they do not establish
-database connectivity or apply the migration. The separate
-`prisma:check-connection` workspace script makes a real read-only development
-database connection and is not part of offline verification.
-
-The initial migration is prepared and statically reviewed. Fresh PostgreSQL
-application and integrity enforcement are still pending isolated tests. Routine
-setup here deliberately includes no migration-execution command. Fresh-checkout
-generation without development settings must be assessed before CI implementation;
-see the [generation assessment](docs/testing.md#fresh-checkout-generation-assessment).
+Follow the [development setup guide](docs/development-setup.md) for private
+environment initialization, optional database startup, and Prisma commands.
+Legal Registry uses host port `5434` and container port `5432`. Keep existing
+credentials and volumes; offline tests need no development database or `.env`.
+Migration execution is not part of routine setup while isolated verification is
+pending.
 
 ## Testing and verification
 
@@ -273,6 +212,8 @@ verification.
 - [Architecture](docs/architecture.md): responsibilities, evidence boundaries,
   runtime validation, CI decisions, alternatives, and trade-offs.
 - [Roadmap](docs/roadmap.md): M0–M6 delivery sequence and observable completion gates.
+- [Development setup](docs/development-setup.md): prerequisites, private configuration,
+  database setup, Prisma tooling, and troubleshooting.
 - [Testing](docs/testing.md): commands, infrastructure evidence, planned CI,
   database safety policy, and verification limitations.
 - [Legal AI research references](docs/research/legal-ai-references.md): research
