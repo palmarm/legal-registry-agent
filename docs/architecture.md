@@ -76,3 +76,78 @@ claim against that source.
    against the two-run scenario in
    [ALA-DEMO-001 acceptance](../fixtures/matters/ALA-DEMO-001/acceptance.md),
    including exact-version citation reopening.
+
+## Runtime validation and schema ownership
+
+**Approved, not yet implemented:** Standardize runtime validation on Zod.
+TypeScript checks code at development time; runtime schemas check values arriving
+at configuration and component boundaries. Infer TypeScript types from schemas
+where appropriate, while retaining explicit custom checks for domain invariants
+and security policies. Successful parsing never substitutes for authorization,
+database constraints, or evidence interpretation.
+
+Schemas belong to the component that owns their meaning. The first implementation
+is the testing infrastructure's Checkpoint 2 test-target contract. Backend, CLI,
+and MCP schemas follow their actual interfaces as those features arrive. A common
+validation library does not imply a common schema package. Introduce a shared
+workspace contracts package only when implemented interfaces demonstrate genuine
+reuse; do not place test-target configuration or database credentials in it.
+
+Security-sensitive configuration must have no implicit coercion or development
+fallback. Reject unexpected fields where required, apply explicit cross-field
+and security checks, and return controlled, secret-safe errors. Never log raw
+Zod errors, inputs, credentials, or complete connection URLs. The
+[testing strategy](testing.md#checkpoint-2--planned-test-target-contract) owns
+the detailed test-target policy and its verification limits.
+
+Before installing Zod, assess installed Node.js/TypeScript compatibility, the
+actual MCP TypeScript SDK package's requirements, existing direct/transitive
+copies, exact version selection, audit impact, lifecycle scripts, and
+manifest/lockfile consistency. No version is selected by this decision.
+The [official Zod guide](https://zod.dev/basics) supplies schema/type-inference
+background; compatibility with this repository still requires local execution.
+
+## Verification architecture and CI decisions
+
+**Approved, not yet implemented:** Use GitHub Actions with GitHub-hosted Linux
+runners initially, retaining Ubuntu WSL locally. Begin CI in M1 Phase A
+Checkpoint 1B, after the completed testing infrastructure checkpoint and before
+Checkpoint 2. Expand verification alongside each feature rather than waiting
+until M3. Local checks remain required. This is continuous integration only;
+deployment and application hosting are outside this decision.
+
+Initial CI checks are offline: lockfile-based installation under the existing
+dependency-script restrictions, assessed fresh-checkout Prisma generation, type
+checks, tests, and machine-readable results. Use minimal workflow permissions and
+reviewed actions pinned to immutable full commit SHAs. Do not supply development
+database credentials or provision/connect/migrate a database in Checkpoint 1B.
+Operational acceptance and unresolved generation questions are owned by
+[the testing plan](testing.md#checkpoint-1b--planned-ci-foundation).
+
+Later database testing uses one Docker-managed isolated PostgreSQL lifecycle
+implementation locally and in CI, with separate run-owned resources in each
+environment. Direct SQL is permitted only in isolated test infrastructure;
+only the backend accesses PostgreSQL in the application architecture. CI evidence
+must distinguish a test assertion failure from failed setup or cleanup.
+
+### Decision rationale and reconsideration
+
+These approved choices supersede the deferred post-M3 CI schedule and the proposed
+manual implementation of structural test-target validation. Existing application
+boundaries and acceptance criteria remain in force.
+
+| Decision | Alternative and trade-off | Reconsider when |
+| --- | --- | --- |
+| Start CI during M1 Phase A | Deferring until after M3 reduces immediate workflow work but postpones fresh-checkout and regression feedback. Early CI adds runner, artifact, and maintenance costs while keeping the first job offline. | Verified usage constraints or workflow costs make the selected scope impractical; review a smaller sustainable check set without silently removing verification requirements. |
+| GitHub-hosted Linux initially | Self-hosted runners offer environment control but add machine maintenance, isolation, and untrusted-code exposure responsibilities. Hosted runners reduce that ownership but impose changing images and usage/resource limits. | Verified compatibility, capacity, security, or allowance constraints justify evaluating self-hosting. No self-hosted runner is required now. |
+| Zod structural schemas plus explicit security checks | Manual structural validation avoids a dependency but duplicates parsing/type/error logic. Zod adds dependency and upgrade obligations; it does not establish ownership, authorization, or correct policy by itself. | Compatibility, audit, licensing, lifecycle, or runtime evidence makes the selected library unsuitable; review before changing libraries or weakening checks. |
+| Component-owned schemas with one validation library | A centralized package could share contracts but couples unrelated components and exposes internal configuration prematurely. Local ownership may temporarily duplicate small shapes. | Backend, CLI, or MCP interfaces demonstrate stable, genuinely shared contracts and the benefits outweigh package/version coupling. |
+| One Docker lifecycle locally and in CI | CI-specific database services reduce custom workflow setup but create a second lifecycle/network/cleanup path. A common lifecycle adds Docker prerequisites while exercising the same ownership and failure handling in both environments. | Verified runner/Docker limitations prevent that lifecycle from operating safely; document and test any replacement before adoption. |
+| Strict IPv4 loopback policy | Broader hostname/container networking supports more environments but enlarges target ambiguity and the policy/test surface. Loopback narrows accepted targets but depends on compatible host-port mapping. | A future execution environment requires a different network route. Review that policy explicitly and preserve equivalent ownership and authorization safeguards. |
+
+Before CI implementation, verify hosted runner compatibility and repository-specific
+usage allowances; neither is established by choosing the platform. Consult the
+official [runner documentation](https://docs.github.com/en/actions/concepts/runners/github-hosted-runners),
+[security guidance](https://docs.github.com/en/actions/reference/security/secure-use),
+and [usage/billing guidance](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+Do not assume a hosted runner image is immutable merely because actions are SHA-pinned.

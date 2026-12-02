@@ -54,8 +54,13 @@ not additional delivery milestones or prerequisites.
 | M6 — Demonstration and handover | Which operational practices help reproduce the local demonstration and explain its limits? MikeOSS and CaseCite are candidate references. | End-to-end execution, repeatable setup, actual test reports, and a requested milestone handover provide evidence. Self-hosting research does not introduce a deployment platform requirement. |
 
 Continuous local testing begins with M1 Phase A and accompanies each feature.
-CI automation remains at the agreed checkpoint after M3. This reference neither
-unpauses Phase A nor changes any milestone gate.
+Checkpoint 1 is completed. The approved revision introduces GitHub Actions
+foundation work at Checkpoint 1B before Checkpoint 2, then expands CI with each
+phase/milestone. Zod is the approved runtime-validation technology, with
+component-owned schemas and a version still to assess; it was not selected from
+these external references. See [architecture decisions](../architecture.md#runtime-validation-and-schema-ownership)
+and [testing plans](../testing.md). This research reference adds no implementation
+authorization or milestone commitments of its own.
 
 ## 4. Research-driven architecture and implementation process
 

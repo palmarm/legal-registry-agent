@@ -13,9 +13,12 @@ CLI. An authorized registry user can ask a read-only briefing agent:
 - **Current milestone:** M1. The schema is implemented; the migration is prepared,
   statically reviewed, and committed in `d7c473b` on `feat/matter-model`.
   Fresh PostgreSQL application and enforcement verification remain pending.
-- **Next implementation step after roadmap acceptance:** M1 Phase A — add the
-  registry testing dependencies and configuration, then implement and verify
-  offline safety guards. **Phase A remains paused for this review.**
+- **Completed Phase A checkpoint:** Checkpoint 1 testing infrastructure is committed
+  in `795639d`; the recorded offline run passed 7/7 tests and both type checks passed.
+- **Next implementation step after this documentation review:** Checkpoint 1B —
+  Continuous Integration Foundation on GitHub Actions, followed by Checkpoint 2's
+  Zod-based test-target contract and offline guards. Both remain unimplemented;
+  CI implementation waits for review of this revision.
 
 A demonstrably correct answer identifies the represented client and parties,
 distinguishes a held court session from a scheduled hearing, and cites exact
@@ -60,8 +63,10 @@ The implementation history includes foundation commit `052aff3`, schema and
 collaboration commit `5592577`, and initial migration commit
 `d7c473b958e47281b87a550072f0ae218f8295aa` on `feat/matter-model`. Git confirms
 that the migration commit adds both the SQL migration and Prisma migration lock.
-The current documentation branch, `docs/project-roadmap`, remains at `5592577`;
-the migration evidence is available from its commit without switching branches.
+Roadmap/research integration is recorded in `2835371`; testing infrastructure is
+committed in `795639dbb9d635420624a59a731773271ee23bf5` on `feat/matter-model`,
+the baseline for this documentation revision. All those artifacts are now in the
+implementation checkout; the earlier separate documentation-branch status is historical.
 
 The schema is implemented and has passed Prisma validation, client generation,
 and registry TypeScript checks in earlier sessions. The migration is prepared,
@@ -69,13 +74,17 @@ statically reviewed, and committed; PostgreSQL application and integrity
 enforcement tests remain pending and execution remains unverified. The automated
 test architecture has been selected for implementation:
 Vitest, the installed Prisma Migrate CLI, and the existing `pg` driver, using a
-dedicated temporary PostgreSQL instance for each run. No automated test suite is
-implemented yet.
+dedicated temporary PostgreSQL instance for each run. Checkpoint 1 implemented
+the runner, suite boundaries, reporting, and no-emission type checks. Its recorded
+results are 7 passed, 0 failed, 0 skipped infrastructure tests and passing application
+and test type checks; these historical results are not rerun by this documentation
+checkpoint. See [testing infrastructure](testing.md).
 
-Testing implementation is paused for roadmap review. **After that review, the
-next implementation step is Phase A: testing tooling, test type-checking, and
-offline database-safety guards with their tests.** Provisioning test infrastructure
-and executing migrations follow only after those guards are verified.
+The approved next step is **Phase A Checkpoint 1B**, after review of these documents.
+It establishes offline CI before **Checkpoint 2** implements schema-driven
+test-target validation with Zod and explicit custom security checks. Provisioning
+and migrations remain Phase B work, after offline guards pass. Zod version
+selection, CI workflows, and all Phase B/C execution remain pending.
 
 ## Architecture and evidence boundaries
 
@@ -107,20 +116,22 @@ execution. A manifest is evidence of declared dependencies, not a running
 service; Prisma validation is not proof of PostgreSQL enforcement. Earlier
 session checks are identified below, but committed automated run reports do not
 yet exist. This roadmap draft performs no runtime or database verification.
-Evidence links identify files tracked on the current documentation branch. M1
-references the two migration files by their verified Git commit and object paths
-because that commit is on `feat/matter-model` and is not yet included in this
-branch. Committed migration evidence does not establish PostgreSQL execution or
-constraint enforcement.
+Evidence links identify tracked implementation files. M1 retains the migration's
+origin commit and object paths for auditability; that commit is included in the
+current branch. Committed migration evidence does not establish PostgreSQL
+execution or constraint enforcement. Checkpoint 1's local results do not establish
+fresh-checkout client generation or GitHub-hosted runner compatibility.
 
 ## Delivery milestones
 
 Milestones proceed in dependency order. Continuous local automated testing starts
 with Phase A and accompanies every meaningful implementation change: run relevant
 tests and type checks, record actual results, and resolve failures before claiming
-verification. Database, HTTP, authorization, CLI, MCP, and agent checks arrive with
-their features. Neither later CI automation nor the end-to-end demonstration
-replaces those local checks.
+verification. CI begins at Phase A Checkpoint 1B and expands alongside database,
+HTTP, authorization, CLI, MCP, and agent features. It does not replace local checks.
+The [architecture decisions](architecture.md#verification-architecture-and-ci-decisions)
+own the rationale; the [testing plan](testing.md) owns operational verification.
+No continuous deployment or hosting milestone is introduced.
 
 A checked item records only its stated outcome: **implemented**, **statically
 reviewed**, or **verified by execution**. These are not interchangeable.
@@ -281,27 +292,98 @@ git show d7c473b:apps/registry-api/prisma/migrations/migration_lock.toml
 
 The selected test architecture is Vitest, the installed Prisma Migrate CLI,
 the existing `pg` driver, and a dedicated temporary PostgreSQL instance per run.
-Selection is complete; the following implementation and execution work is pending.
+Selection is complete; Phase A Checkpoint 1 is implemented and locally verified.
+The remaining checkpoints and database execution are pending.
 
-#### Phase A — Tooling and offline guards (paused)
+#### Phase A — Tooling, early CI, and offline guards
 
-- [ ] Add the registry-local Vitest and compatible Vite development dependencies, declare
-  directly used test types, and review the lockfile and dependency-script allowlist. Reuse
-  the existing TypeScript and `pg` dependencies.
-- [ ] Configure Node/ESM test execution with separate discovery for offline guard tests and
-  database integration tests; keep unrelated future suites out of scope.
-- [ ] Add a test TypeScript configuration and commands that check application code, test
-  helpers, tests, and testing configuration without emitting artifacts.
-- [ ] Implement explicit test-target configuration and offline safety validation with no
-  fallback to the development `.env`, `DATABASE_URL`, or implicit driver defaults.
+Order: completed Checkpoint 1 → pending Checkpoint 1B → pending Checkpoint 2.
+New requirements below are unchecked; CI and runtime validation are approved
+directions, not implemented capabilities.
+
+##### Checkpoint 1 — Testing infrastructure (completed)
+
+- [x] **Implemented in `795639d`:** Add registry-local Vitest `5.1.2` and Vite `8.4.0`
+  development dependencies; review lockfile and lifecycle scripts. Reuse existing
+  TypeScript, Node types, and `pg`; no direct `pg` test types were required and the
+  allowlist stayed unchanged. See [manifest](../apps/registry-api/package.json).
+- [x] **Implemented in `795639d`:** Configure Node/ESM execution with separate offline
+  and database discovery, no development environment-file loading, isolation,
+  restoration, and no database lifecycle hooks. See [configurations](testing.md#dependencies-and-configuration).
+- [x] **Implemented in `795639d`:** Add no-emission application/test type-check commands
+  covering source, helpers, tests, scripts, and relevant configurations. See
+  [test configuration](../apps/registry-api/tsconfig.test.json).
+- [x] **Implemented and locally execution-verified at Checkpoint 1:** Add repeatable
+  commands, console/JSON reports, empty-discovery failure, and assertion-failure
+  exit checks. See [infrastructure tests](../apps/registry-api/test/offline/infrastructure.test.ts).
+- [x] **Execution verified at Checkpoint 1:** Record 7/7 offline infrastructure tests
+  passing, with 0 failed/skipped, and both type checks passing. These are recorded
+  session results, not a new run or CI evidence; restricted sandbox output suppression
+  remains documented in [testing limitations](testing.md#what-the-infrastructure-tests-establish).
+
+##### Checkpoint 1B — Continuous Integration Foundation (planned)
+
+**Dependencies:** Checkpoint 1 and review of this documentation revision.
+
+**Outcome:** Actual push and pull request runs reproduce the offline foundation
+from a fresh checkout on GitHub-hosted Linux, with no database access.
+
+- [ ] Assess hosted Linux image/tool compatibility, repository Actions availability,
+  usage allowances, artifact retention/cost, and explicit Node `24.21.0` / npm
+  `11.19.0` compatibility. Record actual versions and runner image information.
+- [ ] Assess clean-environment Prisma generation against the current config, which
+  reads root development `.env` during loading. Choose and verify a minimal
+  generation-only path without development credentials, connection, or migration;
+  do not assume the existing generation command works on a fresh runner.
+- [ ] Plan and implement push and pull request verification with trusted actions
+  reviewed and pinned to full immutable commit SHAs, minimal permissions, and safe
+  treatment of untrusted PR code. No privileged execution of PR code or deployment.
+- [ ] Install reproducibly from the committed lockfile with `npm ci`, explicit runtime
+  setup, and the existing lifecycle-script restrictions; inspect any script needs
+  without broadly enabling scripts or applying unrelated dependency fixes.
+- [ ] Generate the ignored Prisma client through the assessed offline path, then run
+  application/test type checks and `test:offline` using the existing local commands.
+- [ ] Retain machine-readable reports for the current run, including test failures;
+  distinguish missing reports caused by failed setup from successful verification.
+  Missing expected tests, install/generation/type/test errors, and required artifact
+  failures must not yield a green workflow.
+- [ ] Verify actual push and PR runs and controlled failure behavior; record commands,
+  executed files, totals/passed/failed/skipped, runtime, artifacts, and limitations.
+  CI must have no development DB credentials, connections, provisioning, or migrations.
+
+**Acceptance:** Fresh-checkout install, assessed client generation, both type checks,
+and all expected offline tests pass in actual push/PR runs; current JSON artifacts
+are retained and deliberate assertion/empty-discovery failures fail verification.
+Setup failures cannot be mistaken for missing-test success. Permissions, action
+pins, lifecycle restrictions, allowances, and runner compatibility are reviewed.
+No successful hosted run is claimed until it executes. Details and the generation
+risk are in [the CI testing plan](testing.md#checkpoint-1b--planned-ci-foundation).
+
+##### Checkpoint 2 — Zod test-target contract and offline guards (planned)
+
+**Dependencies:** Reviewed and verified Checkpoint 1B; the approved safety policy in
+[the testing plan](testing.md#checkpoint-2--planned-test-target-contract).
+
+- [ ] Before installation, assess Zod's Node/TypeScript and actual MCP SDK compatibility,
+  existing direct/transitive dependencies, exact version, audit/lifecycle impact,
+  and manifest/lockfile consistency. No version is chosen by this roadmap.
+- [ ] Implement component-owned Zod structural schemas and explicit custom security
+  checks for the test-target contract, replacing the manual structural validation
+  proposal. Infer types where appropriate; use no implicit security-sensitive
+  coercion, reject unexpected fields, and make validated configuration immutable.
+- [ ] Require UUID v4 run identity, exact run-specific database/role names, independently
+  supplied expected run context, structured connection fields, separate migration
+  owner/restricted runner roles, strict IPv4 loopback, and reserved development-port
+  exclusions. Test the minimal validation-before-execution boundary. No fallback
+  to development `.env`, `DATABASE_URL`, or implicit driver defaults is allowed.
 - [ ] Test missing/malformed configuration and unsafe database, endpoint, role, and
   run-ownership inputs; prove rejection occurs before any provisioning or migration call.
 - [ ] Test secret-safe connection configuration and error/report redaction without printing
-  credentials or complete connection URLs.
-- [ ] Add repeatable local test/type-check commands and console plus machine-readable result
-  reporting; fail on missing expected tests rather than claiming success.
-- [ ] Execute the offline guard suite and type checks; record exact commands/files, actual
-  totals, passed/failed/skipped cases, and any unresolved limitations.
+  credentials or complete connection URLs; never expose raw Zod errors or inputs.
+- [ ] Extend the existing local commands/reporting and Checkpoint 1B workflow with the
+  runtime-validation and offline guard tests; preserve failure on missing expected tests.
+- [ ] Execute the offline guard suite and type checks locally and in CI; record exact
+  commands/files, actual totals, passed/failed/skipped, and unresolved limitations.
 - [ ] Document the safety boundary and verification procedure in the testing work, with the
   detailed SQL matrix retained there rather than duplicated in this roadmap.
 
@@ -326,6 +408,16 @@ Selection is complete; the following implementation and execution work is pendin
   hard-kill/stale-resource limitations without masking the original error.
 - [ ] Repeat the isolated setup/migration procedure from another fresh run to demonstrate
   reproducibility without touching development data.
+- [ ] Use the same Docker-managed lifecycle implementation locally and in GitHub Actions;
+  verify Docker availability, host networking, dynamic loopback port allocation,
+  resource limits, and role provisioning in both environments. Never reuse development
+  services or volumes; administrative credentials remain outside test workers.
+- [ ] Extend CI with provisioning, live ownership/session verification, migration and
+  repeat deployment, and success/failure/cancellation cleanup. Preserve isolation,
+  ownership, bounded resources, and reviewed artifact handling across concurrent runs.
+- [ ] Record passing local and actual CI runs with commands, files, totals, migration
+  history, and cleanup evidence. Setup, migration, ownership, or cleanup failures must
+  fail verification rather than silently skip tests or hide the original error.
 
 #### Phase C — SQL enforcement
 
@@ -360,11 +452,17 @@ Selection is complete; the following implementation and execution work is pendin
   immutable versions for routine cleanup.
 - [ ] Run the complete local SQL suite and type checks from fresh isolated infrastructure,
   recording actual counts, failures, cleanup results, and verification limits.
+- [ ] Verify actual migration-owner/restricted-runner privileges and rejection of forbidden
+  operations; distinguish privilege failures from constraint/trigger enforcement.
+- [ ] Run constraint, trigger, retention, subsequent-version, fixture-storage, and privilege
+  checks locally and in CI through the shared lifecycle; retain machine-readable
+  results and cleanup evidence and fail missing expected tests or cleanup failures.
 - [ ] When explicitly requested at a meaningful verified M1 checkpoint, produce a Career
   Development engineering handover grounded in those actual results.
 
-CI remains the explicit checkpoint after M3 and before M6 completion. It does not
-block M2, and local testing starts in Phase A rather than waiting for CI.
+CI starts at Phase A Checkpoint 1B and expands with each phase. This supersedes
+the original delayed post-M3 CI schedule; its requirements are preserved in the
+[relocation table](#former-post-m3-ci-checklist--requirement-relocation).
 
 **Exit criteria:** Automated tests prove fresh migration application, safe
 repeat deployment, required keys/fields, same-matter relationships, named checks,
@@ -373,15 +471,17 @@ updates/deletes even without incoming links. Inserting v2 must preserve v1.
 Fixture storage has 5/6 documents, 6/7 versions, 2/2 court events, and 2/3 event
 records before/after D07. Unsafe target tests fail closed; cleanup affects only
 owned test resources. Test counts, failures, type checks, and cleanup limitations
-are reported from actual execution.
+are reported from actual execution. Verify these outcomes both locally and in CI;
+do not treat the completed offline infrastructure checkpoint as database proof.
 
 **Unlocks M2 when:** The implementation checkout includes committed migration
 `d7c473b`; Phase A's offline guards and type checks pass; the real migration applies
 and safely redeploys to fresh isolated test infrastructure; and Phase C's SQL
 integrity, retention, subsequent-version, and fixture-storage checks pass. Local
-commands must reproduce those results and verify safe cleanup. Static review or
-schema validation alone does not unlock backend implementation. CI automation is
-a separate later checkpoint and does not block M2.
+commands and actual CI runs must reproduce those results and verify safe cleanup.
+Static review or schema validation alone does not unlock backend implementation.
+Checkpoint 1B and the applicable Phase A–C CI extensions are now part of this gate;
+CI coverage for unimplemented later features is not required yet.
 
 The development helper always reads root `.env`; merely setting
 `DATABASE_URL` does not redirect it. Test configuration must have no development
@@ -393,9 +493,9 @@ disabling, `TRUNCATE`, or schema drops.
 **Outcome:** The NestJS backend owns registry persistence, validation, and access
 checks, with trustworthy identification of the current user.
 
-**Dependencies:** M1's verified database gate (Phases A–C and repeatable local
-checks), plus an agreed local identity mechanism and creation/access policy.
-Later CI automation is not a prerequisite for starting M2.
+**Dependencies:** M1's verified database gate (Phases A–C, including Checkpoint 1B
+and repeatable local/CI checks), plus an agreed local identity mechanism and
+creation/access policy. Future feature suites join CI when those features arrive.
 
 **Status:** Planned. Dependencies and schema relationships exist; application
 endpoints and authorization behavior are not implemented.
@@ -408,8 +508,8 @@ and [citation reopening requirements](architecture.md#document-versions-and-reop
 - [ ] Select and document the trusted local current-user identity mechanism and the
   permission/membership policy for matter creation.
 - [ ] Implement the NestJS application and Prisma/adapter persistence boundary with
-  validated configuration, bounded connections, sanitized errors, and connection shutdown
-  handling.
+  component-owned Zod input/configuration schemas, bounded connections, sanitized errors,
+  and connection shutdown handling; retain explicit domain and authorization checks.
 - [ ] Implement fictional matter creation with party/header metadata and consistent creator
   membership; verify successful creation and invalid-payload rejection through HTTP.
 - [ ] Implement authorized event/source addition with transactional writes; verify a failed
@@ -430,8 +530,9 @@ and [citation reopening requirements](architecture.md#document-versions-and-reop
   in the backend without inventing approval, dispatch, attendance, or source ordering.
 - [ ] Verify the CLI/MCP-facing API contract keeps PostgreSQL access inside the backend
   application boundary.
-- [ ] Run local HTTP, authorization, database, and type checks together; report
-  commands/files and actual results.
+- [ ] Run local HTTP, authorization, database, and type checks together and extend the
+  existing CI workflow with backend behavior and authorization tests; report actual
+  commands/files/results and fail missing tests, setup, or cleanup errors.
 - [ ] When explicitly requested after meaningful backend verification, produce a Career
   Development engineering handover with limitations and the resume point.
 
@@ -481,8 +582,9 @@ and [source inventory](../fixtures/matters/ALA-DEMO-001/acceptance.md#source-inv
   data.
 - [ ] Verify unauthorized CLI writes and backend failures produce correct errors without
   partial changes or secret exposure; retain no direct CLI database access.
-- [ ] Document Ubuntu WSL CLI/scenario commands and run the local CLI, HTTP, authorization,
-  SQL, and type checks.
+- [ ] Document Ubuntu WSL CLI/scenario commands; run CLI, HTTP, authorization, SQL, and
+  type checks locally and in the existing CI workflow. Verify actual CLI integration
+  runs and retain machine-readable results and cleanup limitations.
 - [ ] When explicitly requested after meaningful CLI/scenario verification, produce a Career
   Development engineering handover with actual results and a resume point.
 
@@ -498,25 +600,19 @@ scenario contents/counts, rejection of unauthorized writes, and correct error
 exit behavior. Registry terms are explained in plain language. The CLI has no
 direct database access.
 
-**Later CI checkpoint:** After M3, automate the already passing local database,
-HTTP, authorization, and CLI checks in the agreed CI environment, retaining
-machine-readable results and failing on setup errors or missing tests. Add M4/M5
-checks as those features arrive. Local testing continues throughout; this
-checkpoint is required by M6 rather than by M2.
+#### Former post-M3 CI checklist — requirement relocation
 
-#### CI checkpoint checklist — After M3
+The timing of the original five-item CI checkpoint is superseded by early,
+incremental CI. Every requirement is retained below; this table is traceability,
+not a deferred CI milestone. No relocation claims implementation or verification.
 
-- [ ] Agree the CI environment and its isolated PostgreSQL/Docker resource and role
-  requirements.
-- [ ] Run the established local type, offline-guard, SQL, HTTP, authorization, and CLI
-  checks automatically on proposed changes.
-- [ ] Retain machine-readable results and fail the run on setup failures, missing expected
-  tests, or cleanup failures rather than silently skipping them.
-- [ ] Verify an actual CI run and record its commands, test files, passed/failed/skipped
-  counts, and limitations.
-- [ ] Extend the same automation with MCP and agent evaluations when M4/M5 are implemented;
-  verify the complete checkpoint before M6 exits.
-
+| Original requirement | New location and required evidence |
+| --- | --- |
+| CI-1: Agree the CI environment and isolated PostgreSQL/Docker resources and roles. | M1 Phase A Checkpoint 1B selects/verifies hosted Linux and runtime/usage compatibility; Phase B verifies common Docker lifecycle resources, networking, ownership, and separate roles locally and in CI. |
+| CI-2: Automate established local type, offline-guard, SQL, HTTP, authorization, and CLI checks on proposed changes. | Checkpoint 1B adds types/offline infrastructure; Checkpoint 2 adds runtime validation/guards; Phase B/C add migrations and SQL/privileges; M2 adds HTTP/backend/authorization; M3 adds CLI integration. Push/PR automation grows with each feature. |
+| CI-3: Retain machine-readable results and fail on setup, missing-test, and cleanup failures. | Checkpoint 1B establishes artifact and failure rules; Phase B/C add owned-resource cleanup and SQL reports. M2–M6 retain these requirements for their applicable suites. A failed setup never becomes a passing skipped suite. |
+| CI-4: Verify actual CI runs and record commands, files, passed/failed/skipped counts, and limitations. | Checkpoint 1B verifies actual push/PR runs; every later phase/milestone records its own local and CI extension results. Previous green runs do not verify new suites. |
+| CI-5: Add MCP/agent evaluations with M4/M5 and verify complete coverage before M6 exits. | M4 adds MCP contracts/authorization; M5 adds agent grounding/evaluations; M6 verifies all applicable demonstration and release-readiness checks and reports any gaps. No deployment is implied. |
 
 ### M4 — Read-only MCP access backed by the registry API
 
@@ -557,7 +653,8 @@ and tools are not implemented.
 - [ ] Verify MCP code delegates record access to the API and does not connect directly to
   PostgreSQL.
 - [ ] Run local protocol/integration/type checks and add them to CI as this milestone
-  arrives.
+  arrives; verify actual MCP tool contract and authorization runs with machine-readable
+  results. Use component-owned Zod contracts compatible with the actual SDK.
 - [ ] When explicitly requested after meaningful MCP verification, produce a Career
   Development engineering handover with actual protocol results and remaining limits.
 
@@ -621,7 +718,8 @@ evaluated.
 - [ ] Evaluate untrusted source instructions and missing/tool-failure cases; retain the
   read-only boundary and avoid fabricated facts.
 - [ ] Record evidence snapshots, runtime/model settings, commands, actual evaluation
-  results, and limitations; run local checks and include evaluations in CI.
+  results, and limitations; run local checks and verify actual CI agent evaluations
+  for grounding, uncertainty, exact citation reopening, unchanged evidence, and D07.
 - [ ] When explicitly requested after meaningful agent verification, produce a Career
   Development engineering handover without inventing learning or assessment outcomes.
 
@@ -676,8 +774,8 @@ are recorded; no unperformed assessment is claimed.
 **Outcome:** Another local run can reproduce the intended product outcome and
 inspect the evidence supporting it.
 
-**Dependencies:** M0–M5 and their passing applicable checks, plus the later CI
-checkpoint introduced after M3.
+**Dependencies:** M0–M5 and their passing applicable local and CI checks, built
+incrementally from M1 Phase A Checkpoint 1B. No separate delayed CI gate remains.
 
 **Status:** Planned; no complete application demonstration has been executed.
 
@@ -703,7 +801,9 @@ and [handover instructions](../AGENTS.md#milestone-handovers).
 - [ ] Verify repeatable setup/scenario execution and safe cleanup/recovery boundaries
   without resetting arbitrary development data.
 - [ ] Run applicable database, HTTP, authorization, CLI, MCP, agent, type-checking, and CI
-  checks; retain actual results and identify missing or failed verification.
+  checks, including demonstration and release-readiness verification; retain current
+  machine-readable results, commands/files/counts, and identify missing or failed
+  verification. This is verification only, not deployment or hosting automation.
 - [ ] Document identity/secrets handling, role/retention limits, operational recovery notes,
   and remaining reliability gaps.
 - [ ] When explicitly requested at the meaningful verified demonstration milestone, produce
@@ -730,14 +830,19 @@ the implementation, commands, verification, unresolved limits, and resume point.
   CLI/MCP, and permission/membership policy for creating a matter.
 - Choose the MCP transport and agent runtime/model, including local operational
   configuration and how repeatable evaluations record runtime changes.
-- Finalize test-infrastructure resource limits, role provisioning, and CI
-  environment. Dedicated temporary PostgreSQL, Vitest, Prisma Migrate, and `pg`
-  are already the selected direction.
-- Agree how documentation and implementation changes are integrated and
-  subsequent branches are sequenced from `staging`. The migration is already
-  committed on `feat/matter-model`; incorporating it into this documentation
-  branch is a separate Git decision. Follow the established release path from
-  `staging` to `main`.
+- Verify hosted Linux image/runtime compatibility, repository usage allowances,
+  workflow permissions/action pins/artifact policy, and the secret-free,
+  nonconnecting fresh-checkout Prisma generation path before Checkpoint 1B.
+- Assess Zod compatibility, existing dependency copies, exact version, audits,
+  lifecycle scripts, and lockfile before Checkpoint 2 installation. Finalize the
+  literal run-derived name templates and UUID normalization in its contract.
+- Finalize test-infrastructure resource limits, Docker availability/networking,
+  role provisioning, and cleanup guarantees locally and in CI in Phase B.
+  GitHub Actions hosted Linux, common Docker lifecycle, dedicated PostgreSQL,
+  Vitest, Prisma Migrate, and `pg` are selected; execution remains unverified.
+- Sequence subsequent feature branches from `staging` and releases from `staging`
+  to `main` under the established review ownership. Documentation and migration
+  integration into this implementation branch are already complete.
 
 ## Maintenance rule
 
