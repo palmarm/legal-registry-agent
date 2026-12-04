@@ -68,11 +68,12 @@ that directory are ignored by Git; inspect the report from the current run,
 rather than assuming an older file establishes success.
 
 The generated Prisma client is ignored by Git. Existing generated output was
-used for Checkpoint 1's local checks. The existing `prisma:generate` command uses
-the development Prisma config; use it locally only after the developer verifies
-that configuration. Do not run `prisma:check-connection` as part of offline
-commands. Generation and connectivity are different operations, but clean CI
-generation is not established; assess the configuration-loading issue below.
+used for Checkpoint 1's local checks. Use `prisma:generate:offline` to prepare it
+without development settings, following the [setup guide](development-setup.md#prisma-validation-and-generation).
+The existing `prisma:generate` command still uses the development configuration.
+Do not run `prisma:check-connection` as part of offline commands. Generation and
+connectivity are different operations; preliminary generation evidence below does
+not establish fresh dependency installation or hosted CI success.
 
 Database discovery can be inspected without evaluating test modules:
 
@@ -165,17 +166,62 @@ compatibility consideration even with pinned actions and runtime versions.
 The [Prisma config](../apps/registry-api/prisma.config.ts) immediately calls
 [getDatabaseUrl](../apps/registry-api/src/config/database.ts), which always reads
 root development `.env`. Setting `DATABASE_URL` cannot redirect that helper.
-This is a concrete configuration-loading obstacle to investigate before assuming
-the current generation command works without `.env` on a hosted runner.
+This behavior remains unchanged for the existing development commands.
 
-Assess the installed Prisma CLI's help and configuration behavior, then propose
-the smallest generation-only configuration path that uses the real schema and
-produces the ignored client without development settings, secrets, or a database
-connection. Verify it from a fresh checkout with no pre-generated client or
-development `.env`; assess any required nonsecret configuration explicitly.
-Do not copy development credentials into CI, silently add a development fallback,
-or execute migrations/connection checks as a generation workaround. No specific
-configuration change is selected or implemented by this document.
+**Checkpoint 1B.2A — implemented and preliminarily execution-verified:**
+[prisma.generate.config.ts](../apps/registry-api/prisma.generate.config.ts) provides
+an independent schema-only configuration. The registry script invokes the installed
+CLI as `prisma generate --config prisma.generate.config.ts --generator client --require-models`.
+Installed Prisma `7.10.1` help confirms all arguments; its config types permit an
+omitted datasource. The new configuration is included explicitly in
+[test type-checking](../apps/registry-api/tsconfig.test.json). The schema, generator,
+development configuration/helper, and migrations are unchanged. The
+[setup guide](development-setup.md#prisma-validation-and-generation) owns usage and
+the distinction between this explicit path and a universal CLI security boundary.
+
+Preliminary verification on 2026-12-04 used a temporary source snapshot of tracked
+working-tree files plus the new config. Source hashes matched the implementation
+under test. It contained no development `.env`, previous generated client, or old
+test reports. Installed dependencies were copied into the snapshot, excluding
+default generated-client/cache directories; all 14 dependency symlinks resolved
+within it, including workspace links. No original source or generated-client path
+was used as a dependency fallback.
+
+The generation command ran with an explicit environment allowlist, fresh HOME,
+cache and temporary directories, separate empty npm user/global config files, and
+dependency lifecycle scripts disabled. No database/configuration variables,
+`NODE_OPTIONS`, or `NODE_PATH` were inherited. No datasource URL or credentials
+were supplied. Node `24.21.0`, npm `11.19.0`, and the existing installed Prisma
+`7.10.1` toolchain were reused; this was not a clean dependency installation.
+
+Generation exited zero and produced 17 TypeScript files. Inspection verified
+freshly created `client.ts`, `browser.ts`, `enums.ts`, `models.ts`, and
+`internal/class.ts`, all nine model
+exports/files, and an embedded schema matching the source. Git's existing ignore
+rule covers generated output. No generated client was imported, instantiated, or
+connected. No engine download was reported; installed dependency assets were
+reused. Temporary source, dependency copy, output, and caches were removed.
+
+The initial verification harness stopped before Prisma ran because npm rejected
+using `/dev/null` for both user and global config. Distinct empty temporary files
+resolved that harness issue without changing project configuration.
+
+Both existing type-check commands passed in the original checkout. The full offline
+suite first recorded 10 passed, 12 failed, and 0 skipped under restricted child
+output capture; that run was a failure. An unchanged rerun outside the sandbox
+passed all 22 tests across the two files, with 0 failed/skipped, corroborated by
+the newly written JSON report. Existing tests and assertions were preserved. No
+permanent test was added: the isolated real-generation check supplies focused
+verification, and the next Docker stage will automate the generation command.
+
+**Still unverified:** Fresh installation from the lockfile, engine preparation from
+that installation, generation/type checks/tests in a disposable container, and
+hosted GitHub Actions execution. Networking was not disabled in this preliminary
+check. Checkpoint 1B.2B will implement the approved multi-stage verification
+Dockerfile, separating dependency/required asset acquisition from network-disabled
+generation and verification. No Dockerfile, ignore file, container, or workflow is
+created by Checkpoint 1B.2A. Keep roadmap acceptance items unchecked until their
+complete requirements execute successfully.
 
 ### Initial workflow acceptance and evidence
 

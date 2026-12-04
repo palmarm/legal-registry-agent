@@ -8,8 +8,9 @@ again. Use only fictional data.
 Earlier foundation work recorded local installation, database readiness, and a
 read-only connection check. A complete fresh-checkout setup remains unverified.
 Compose rendering is also unverified in the current execution environment because
-the Docker CLI is unavailable. Commands below are developer instructions, not
-claims of execution during this documentation update.
+the Docker CLI is unavailable. Commands below are setup instructions; the
+[testing documentation](testing.md#fresh-checkout-generation-assessment) identifies
+the independent generation path's preliminary execution evidence and limitations.
 
 ## Prerequisites and dependencies
 
@@ -28,8 +29,8 @@ Verify both versions against the declarations; the bundled npm version may diffe
 The install command uses the committed lockfile while suppressing dependency
 lifecycle scripts. Preserve the root allowlist and review any required script
 execution separately. Generated Prisma output is ignored and must be generated
-explicitly. Clean-environment installation and generation still require the
-[Checkpoint 1B assessment](testing.md#fresh-checkout-generation-assessment).
+explicitly. Fresh dependency installation and network-disabled generation remain
+pending the [Checkpoint 1B Docker verification](testing.md#fresh-checkout-generation-assessment).
 
 Development database work requires Docker Engine access and Docker Compose v2
 with `up --wait` support. Offline tests require neither Docker nor development
@@ -153,19 +154,43 @@ operation.
 
 ## Prisma validation and generation
 
-The [Prisma configuration](../apps/registry-api/prisma.config.ts) immediately calls
-the development helper, even for generation. After reviewing the development
-configuration:
+To generate the client without completing development environment or database
+setup, run:
+
+```bash
+npm run prisma:generate:offline --workspace @legal-registry/registry-api
+```
+
+This selects [prisma.generate.config.ts](../apps/registry-api/prisma.generate.config.ts),
+which identifies the existing schema without a datasource URL, environment-file
+loading, credentials, or the development helper. It selects the schema's `client`
+generator and requires models, preserving its ESM TypeScript output at
+`apps/registry-api/src/generated/prisma`. It generates files without instantiating
+a database client, connecting to PostgreSQL, or applying migrations.
+
+Here, `offline` means generation without database configuration or access; it is
+not a network-isolation guarantee. Initial dependency or Prisma engine-asset
+acquisition may require network access. Preliminary verification reused installed
+dependencies and reported no engine download. Fresh installation and generation
+with networking disabled remain future Docker verification work. See
+[the recorded evidence and limits](testing.md#fresh-checkout-generation-assessment).
+
+The schema-only config is an explicit generation path, not a universal security
+boundary preventing arbitrary Prisma CLI operations with other configurations or
+arguments.
+
+The existing [development Prisma configuration](../apps/registry-api/prisma.config.ts)
+and its strict helper remain unchanged. The following commands still require
+reviewed root development `.env` settings:
 
 ```bash
 npm run prisma:validate --workspace @legal-registry/registry-api
 npm run prisma:generate --workspace @legal-registry/registry-api
 ```
 
-These validate the schema and generate the ignored client. They do not apply a
-migration or establish database connectivity. Generation without development
-settings remains a CI assessment task; setting `DATABASE_URL` alone does not
-redirect the current helper.
+These validate the schema and generate the ignored client through the development
+configuration; neither establishes database connectivity or applies a migration.
+Setting `DATABASE_URL` alone does not redirect the development helper.
 
 The separate `prisma:check-connection` workspace script makes a real read-only
 development connection and checks the expected database and role. It is not an
@@ -182,7 +207,7 @@ tests. See [testing.md](testing.md) and the [roadmap](roadmap.md).
 | Compose and Prisma disagree | Check for conflicting shell exports and the different precedence rules above. Keep Legal Registry's development host port at `5434`. |
 | Authentication fails with an existing volume | Check the configured values against the existing role privately. Changing the file alone does not rotate a stored password; preserve the volume and investigate separately. |
 | Docker CLI unavailable | Restore Docker/WSL integration before database setup. Do not treat static configuration inspection as successful Compose rendering. |
-| Generated client missing | Review the Prisma configuration dependency on root `.env`, then generate explicitly. Clean-checkout generation remains unverified. |
+| Generated client missing | Run `prisma:generate:offline` to generate without development settings. Fresh dependency installation and network-disabled Docker verification remain pending. |
 
 Keep test-specific troubleshooting and verification commands in
 [testing.md](testing.md). No instructions here authorize resetting a database,
