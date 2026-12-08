@@ -11,14 +11,22 @@ CLI. An authorized registry user can ask a read-only briefing agent:
 - **Completed foundation:** M0 repository, runtime configuration, PostgreSQL/Prisma
   setup, and the specifically recorded earlier runtime/connectivity checks.
 - **Current milestone:** M1. The schema is implemented; the migration is prepared,
-  statically reviewed, and committed in `d7c473b` on `feat/matter-model`.
+  statically reviewed, and originally committed in `d7c473b` on `feat/matter-model`.
   Fresh PostgreSQL application and enforcement verification remain pending.
 - **Completed Phase A checkpoint:** Checkpoint 1 testing infrastructure is committed
   in `795639d`; the recorded offline run passed 7/7 tests and both type checks passed.
-- **Next implementation step after this documentation review:** Checkpoint 1B —
-  Continuous Integration Foundation on GitHub Actions, followed by Checkpoint 2's
-  Zod-based test-target contract and offline guards. Both remain unimplemented;
-  CI implementation waits for review of this revision.
+- **Integrated Stage A/B prerequisites:** Credential-free generation (`dd46038`)
+  and Stage B verification infrastructure (`614e711`) are integrated through PR #1
+  into `staging` at `a4673fe`. Native lifecycle approvals, tooling regressions,
+  and empty-suite safeguards are implemented and independently reviewed.
+- **Recorded verification:** 74 tooling tests, 22 registry offline tests, and both
+  compiler checks passed in earlier execution. Final independent review closed
+  the empty-suite P2 using retained evidence/source consistency; fresh subprocess
+  probes were blocked by EPERM. These are not new runs by this documentation task.
+- **Next work within Checkpoint 1B:** Dependency-security assessment and approved
+  remediation where necessary, formal Docker Stage C acceptance of the exact
+  final source, then GitHub Actions implementation/hosted verification. Overall
+  CI foundation acceptance remains pending, followed by Checkpoint 2's Zod guards.
 
 A demonstrably correct answer identifies the represented client and parties,
 distinguishes a held court session from a scheduled hearing, and cites exact
@@ -64,9 +72,13 @@ collaboration commit `5592577`, and initial migration commit
 `d7c473b958e47281b87a550072f0ae218f8295aa` on `feat/matter-model`. Git confirms
 that the migration commit adds both the SQL migration and Prisma migration lock.
 Roadmap/research integration is recorded in `2835371`; testing infrastructure is
-committed in `795639dbb9d635420624a59a731773271ee23bf5` on `feat/matter-model`,
-the baseline for this documentation revision. All those artifacts are now in the
-implementation checkout; the earlier separate documentation-branch status is historical.
+committed in `795639dbb9d635420624a59a731773271ee23bf5`. Credential-free generation
+followed in `dd46038`, and Stage B verification infrastructure in `614e711`.
+PR #1 merged into the integrated development baseline `staging` at
+`a4673febd2320a67b8fb01058ad9d30b836f1b11`; `main` remains at `052aff3`.
+The completed `feat/matter-model` branch was deleted locally and remotely.
+Its references here identify historical origins, not a branch needed for future
+work. The earlier separate documentation-branch status is also historical.
 
 The schema is implemented and has passed Prisma validation, client generation,
 and registry TypeScript checks in earlier sessions. The migration is prepared,
@@ -74,17 +86,22 @@ statically reviewed, and committed; PostgreSQL application and integrity
 enforcement tests remain pending and execution remains unverified. The automated
 test architecture has been selected for implementation:
 Vitest, the installed Prisma Migrate CLI, and the existing `pg` driver, using a
-dedicated temporary PostgreSQL instance for each run. Checkpoint 1 implemented
-the runner, suite boundaries, reporting, and no-emission type checks. Its recorded
-results are 7 passed, 0 failed, 0 skipped infrastructure tests and passing application
-and test type checks; these historical results are not rerun by this documentation
-checkpoint. See [testing infrastructure](testing.md).
+dedicated temporary PostgreSQL instance for each run. Checkpoint 1's recorded
+7/7 infrastructure tests and type checks remain historical evidence below.
+Stage A/B adds credential-free generation, an isolated verification environment,
+native lifecycle approval, and permanent regressions; the recorded latest local
+results are 74 tooling tests (57 unit, 17 integration), 22 registry offline tests,
+and both compiler checks passing. See [testing evidence and limits](testing.md).
 
-The approved next step is **Phase A Checkpoint 1B**, after review of these documents.
-It establishes offline CI before **Checkpoint 2** implements schema-driven
-test-target validation with Zod and explicit custom security checks. Provisioning
-and migrations remain Phase B work, after offline guards pass. Zod version
-selection, CI workflows, and all Phase B/C execution remain pending.
+Stage B implementation is integrated, not formally accepted by Docker execution
+of the final source. Dependency-security assessment remains outstanding: the
+later recorded audit has three high and one critical finding, distinct from the
+earlier three-high result. Assess the findings and obtain approval for necessary
+remediation; no fresh audit, fix, or vulnerability exception is claimed here.
+Formal Stage C and Checkpoint 1B.3 hosted CI remain pending before the overall
+Checkpoint 1B gate and **Checkpoint 2** Zod validation can complete. Provisioning
+and migrations remain Phase B work after offline guards pass. No tests, audits,
+Docker, hosted CI, or database operations ran for this documentation update.
 
 ## Architecture and evidence boundaries
 
@@ -115,12 +132,12 @@ Status distinguishes implemented artifacts, static review, and verified
 execution. A manifest is evidence of declared dependencies, not a running
 service; Prisma validation is not proof of PostgreSQL enforcement. Earlier
 session checks are identified below, but committed automated run reports do not
-yet exist. This roadmap draft performs no runtime or database verification.
+yet exist. This documentation update performs no runtime or database verification.
 Evidence links identify tracked implementation files. M1 retains the migration's
 origin commit and object paths for auditability; that commit is included in the
-current branch. Committed migration evidence does not establish PostgreSQL
-execution or constraint enforcement. Checkpoint 1's local results do not establish
-fresh-checkout client generation or GitHub-hosted runner compatibility.
+integrated baseline. Committed migration evidence does not establish PostgreSQL
+execution or constraint enforcement. Stage A/B generation and preliminary smoke
+evidence do not establish final-source Docker acceptance or hosted compatibility.
 
 ## Delivery milestones
 
@@ -222,11 +239,12 @@ explicitly delegated. Repeatable setup documentation is completed by M6.
 automated tests prove the database rules required by the fictional scenario.
 
 **Dependencies:** M0; an implementation checkout containing committed migration
-`d7c473b`, which is already on `feat/matter-model`, for repeatable migration tests.
+`d7c473b`, now included in the integrated `staging` baseline, for repeatable tests.
 
 **Status:** The nine models are implemented in
 [the Prisma schema](../apps/registry-api/prisma/schema.prisma). The initial
-migration and migration lock are committed in `d7c473b` on `feat/matter-model`.
+migration and migration lock were committed in `d7c473b` on `feat/matter-model`
+and are now included in the integrated baseline.
 The SQL was prepared and statically reviewed; successful PostgreSQL application
 and integrity enforcement have not been verified. No migration was applied for
 this roadmap update.
@@ -292,14 +310,15 @@ git show d7c473b:apps/registry-api/prisma/migrations/migration_lock.toml
 
 The selected test architecture is Vitest, the installed Prisma Migrate CLI,
 the existing `pg` driver, and a dedicated temporary PostgreSQL instance per run.
-Selection is complete; Phase A Checkpoint 1 is implemented and locally verified.
-The remaining checkpoints and database execution are pending.
+Selection is complete; Phase A Checkpoint 1 and Stage A/B prerequisites are
+implemented with recorded local verification. Remaining CI foundation acceptance,
+Checkpoint 2, and database execution are pending.
 
 #### Phase A — Tooling, early CI, and offline guards
 
-Order: completed Checkpoint 1 → pending Checkpoint 1B → pending Checkpoint 2.
-New requirements below are unchecked; CI and runtime validation are approved
-directions, not implemented capabilities.
+Order: completed Checkpoint 1 → in-progress Checkpoint 1B → pending Checkpoint 2.
+Only the stated implemented/reviewed outcomes below are checked. Hosted CI and
+Zod runtime validation are approved directions, not implemented capabilities.
 
 ##### Checkpoint 1 — Testing infrastructure (completed)
 
@@ -321,20 +340,59 @@ directions, not implemented capabilities.
   session results, not a new run or CI evidence; restricted sandbox output suppression
   remains documented in [testing limitations](testing.md#what-the-infrastructure-tests-establish).
 
-##### Checkpoint 1B — Continuous Integration Foundation (planned)
+##### Checkpoint 1B — Continuous Integration Foundation (in progress)
 
-**Dependencies:** Checkpoint 1 and review of this documentation revision.
+**Dependencies:** Checkpoint 1 and the reviewed CI design; completed Stage A/B
+prerequisites below do not satisfy the remaining formal/hosted acceptance.
 
 **Outcome:** Actual push and pull request runs reproduce the offline foundation
 from a fresh checkout on GitHub-hosted Linux, with no database access.
 
+**Completed implementation and recorded evidence:**
+
+- [x] **Implemented in `dd46038` (Stage A / 1B.2A):** Add the independent
+  [generation-only config](../apps/registry-api/prisma.generate.config.ts) and
+  `prisma:generate:offline`. The path needs no development `.env`, credentials,
+  dummy datasource URL, or database connection; the existing development config
+  remains unchanged. Preliminary generation reused installed dependencies.
+- [x] **Implemented in `614e711` (Stage B / 1B.2B):** Add
+  [Dockerfile.verify](../Dockerfile.verify), [.dockerignore](../.dockerignore),
+  [host](../scripts/verify-docker.mjs) and [runtime](../scripts/verify-container.mjs)
+  helpers for controlled snapshots, non-root network-disabled verification,
+  bounded termination, current reports, and owned-resource cleanup. Formal
+  execution of these safeguards against the exact final source remains below.
+- [x] **Implemented:** Commit [.npmrc](../.npmrc) and exact-version native npm
+  approvals in the [root manifest](../package.json), with policy and engine-asset
+  checks. Recorded fresh-install and smoke results remain preliminary evidence
+  for their specific source snapshots, not final acceptance or security clearance.
+- [x] **Implemented:** Add the separate [tooling regressions](testing.md#tooling-regression-tests)
+  and [execution guard](../scripts/test/run.mjs). Required files must execute actual
+  non-skipped/non-TODO tests; passing file wrappers cannot hide empty entries.
+- [x] **Recorded execution:** 74 tooling tests (57 unit, 17 integration), 22 registry
+  offline tests across two files, and both compiler checks passed. Preserve test
+  counts as historical results, not fixed discovery limits or new runs here.
+- [x] **Independently reviewed:** Close the final empty-suite P2 finding. Retained
+  execution evidence, source hashes and preservation checks supported readiness;
+  fresh reviewer subprocess probes were blocked by EPERM and were not passes.
+- [x] **Integrated:** Merge PR #1 at `a4673fe`, including Stage B commit `614e711`.
+  Integration does not establish formal Docker, PostgreSQL, or hosted CI acceptance.
+
+**Outstanding acceptance and hosted CI work:**
+
+- [ ] Assess dependency-security findings, distinguishing the earlier three-high
+  audit from the later three-high/one-critical result; review reachability and
+  obtain approval for remediation where necessary. Do not silently introduce
+  vulnerability exceptions or claim a fresh audit/remediation from these records.
+- [ ] Complete formal Docker Stage C acceptance of the exact final reviewed source:
+  fresh controlled-context builds/runs, security and current-evidence inspection,
+  and actual failure, cancellation, missing-report and cleanup paths. Previous
+  successful smoke snapshots and mocked tests do not satisfy this requirement.
 - [ ] Assess hosted Linux image/tool compatibility, repository Actions availability,
   usage allowances, artifact retention/cost, and explicit Node `24.21.0` / npm
   `11.19.0` compatibility. Record actual versions and runner image information.
-- [ ] Assess clean-environment Prisma generation against the current config, which
-  reads root development `.env` during loading. Choose and verify a minimal
-  generation-only path without development credentials, connection, or migration;
-  do not assume the existing generation command works on a fresh runner.
+- [ ] Verify fresh hosted-runner installation and generation using the implemented
+  generation-only path without development credentials, connection, or migration.
+  The development config still loads `.env`; it is not the CI generation path.
 - [ ] Plan and implement push and pull request verification with trusted actions
   reviewed and pinned to full immutable commit SHAs, minimal permissions, and safe
   treatment of untrusted PR code. No privileged execution of PR code or deployment.
@@ -350,6 +408,11 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
 - [ ] Verify actual push and PR runs and controlled failure behavior; record commands,
   executed files, totals/passed/failed/skipped, runtime, artifacts, and limitations.
   CI must have no development DB credentials, connections, provisioning, or migrations.
+
+GitHub Actions implementation and actual hosted verification are Checkpoint 1B.3;
+no workflow exists yet. All original CI requirements remain in these unchecked
+items and the acceptance gate below. Stage B integration completes neither
+Checkpoint 1B nor M1.
 
 **Acceptance:** Fresh-checkout install, assessed client generation, both type checks,
 and all expected offline tests pass in actual push/PR runs; current JSON artifacts
@@ -830,9 +893,10 @@ the implementation, commands, verification, unresolved limits, and resume point.
   CLI/MCP, and permission/membership policy for creating a matter.
 - Choose the MCP transport and agent runtime/model, including local operational
   configuration and how repeatable evaluations record runtime changes.
-- Verify hosted Linux image/runtime compatibility, repository usage allowances,
-  workflow permissions/action pins/artifact policy, and the secret-free,
-  nonconnecting fresh-checkout Prisma generation path before Checkpoint 1B.
+- Assess outstanding dependency-security findings and required approved remediation.
+  Complete formal Stage C acceptance of the final source, then verify hosted Linux
+  compatibility, usage allowances, workflow permissions/action pins/artifact policy,
+  and the implemented credential-free generation path as Checkpoint 1B completes.
 - Assess Zod compatibility, existing dependency copies, exact version, audits,
   lifecycle scripts, and lockfile before Checkpoint 2 installation. Finalize the
   literal run-derived name templates and UUID normalization in its contract.
@@ -840,9 +904,10 @@ the implementation, commands, verification, unresolved limits, and resume point.
   role provisioning, and cleanup guarantees locally and in CI in Phase B.
   GitHub Actions hosted Linux, common Docker lifecycle, dedicated PostgreSQL,
   Vitest, Prisma Migrate, and `pg` are selected; execution remains unverified.
-- Sequence subsequent feature branches from `staging` and releases from `staging`
-  to `main` under the established review ownership. Documentation and migration
-  integration into this implementation branch are already complete.
+
+Branching and review ownership follow the [development workflow](development-workflow.md);
+they are established practices, not unresolved architecture choices. PR #1
+integrated the matter model and Stage B infrastructure into `staging`.
 
 ## Maintenance rule
 
@@ -858,3 +923,8 @@ point. Do not invent learning or assessment evidence, expose sensitive values,
 or access Career Skills Lab without authorization. Do not replace recorded
 evidence with completion claims based only on plans, reviews, or declared
 dependencies.
+
+Use the [development workflow](development-workflow.md#documentation-ownership) for
+document responsibilities and authorized task/review/integration procedures. Its
+[handover template](development-workflow.md#milestone-handover-template) retains
+all twelve required fields; the explicit-request rule remains in AGENTS.md.
