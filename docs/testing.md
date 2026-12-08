@@ -1,13 +1,35 @@
 # Testing and verification
 
-This document records the completed M1 Phase A Checkpoint 1 infrastructure and
-the planned CI and database-safety extensions. Checkpoint 1 is committed in
-`795639d`; its recorded offline result is **7 passed, 0 failed, 0 skipped**, with
-application and test type checks passing. Those historical results are preserved,
-not rerun by this documentation revision. Checkpoints 1B and 2, CI execution,
-and Phase B/C database verification remain pending. The [roadmap](roadmap.md)
-owns status and gates; [architecture](architecture.md#verification-architecture-and-ci-decisions)
-owns decision rationale and alternatives.
+This guide owns verification procedures, safeguards, evidence interpretation, and
+historical execution records. The [roadmap](roadmap.md) owns status and gates;
+[architecture](architecture.md#verification-architecture-and-ci-decisions) owns
+decision rationale. The [development workflow](development-workflow.md) owns
+task planning, independent review, and authorized Git integration.
+
+## Current implementation and acceptance status
+
+The integrated development baseline is `staging` at `a4673fe`, the merge of PR #1.
+Stage A credential-free generation is committed in `dd46038`; Stage B isolated
+verification infrastructure, native npm policy, tooling regressions, and the
+empty-suite execution guard are committed in `614e711`. Implementation and
+independent review are complete for Stage B; formal acceptance is separate.
+
+| Area | Status and evidence boundary |
+| --- | --- |
+| Checkpoint 1 | Implemented in `795639d`; its original **7 passed, 0 failed, 0 skipped** and both compiler checks remain historical results. |
+| Stage A / 1B.2A | Generation-only config implemented and preliminarily verified using existing installed dependencies, without development credentials. |
+| Stage B / 1B.2B | Verification image/helpers, strict lifecycle approvals and permanent regressions integrated. Latest recorded results: **74 tooling tests**, **22 registry offline tests**, and both compiler checks passed. |
+| Final Stage B review | Empty-suite P2 closed using retained execution evidence, matching source hashes and preservation checks. Fresh subprocess probes were blocked by EPERM; they were not successful independent reruns. |
+| Dependency security | Assessment and approved remediation where necessary remain outstanding. Earlier audits reported three high findings; later unchanged-lockfile evidence reported three high and one critical. No fresh audit, fix or exception is claimed here. |
+| Formal Docker Stage C | Exact final-source acceptance, fresh runs and actual failure/cancellation/evidence/cleanup checks remain outstanding. Earlier smoke snapshots are preliminary evidence only. |
+| Checkpoint 1B.3 / hosted CI | No GitHub Actions workflow or hosted verification yet; overall CI foundation acceptance remains pending. |
+| Checkpoint 2 and Phase B/C | Zod test-target guards, isolated PostgreSQL migration execution and integrity/privilege tests remain pending. |
+
+Commands and safeguards below describe current implementation or explicitly
+planned work. Sections labeled historical retain source/checkpoint-specific
+results, failures and limitations; no implementation tests, audits, Docker or
+database operations ran during this documentation update. Generated reports are
+ignored local artifacts, not fresh-checkout or hosted evidence by themselves.
 
 ## Dependencies and configuration
 
@@ -164,6 +186,8 @@ regressions are not automatically executed in the image. Minimal host testabilit
 options select a fixture project, mock Docker executable and short deadlines;
 normal CLI defaults and safeguards are unchanged.
 
+### Recorded tooling verification
+
 Verification on 2026-12-08 used Node 24.21.0, npm 11.19.0 and Python 3.14.4
 outside the restricted sandbox on Linux/WSL. With the execution guard, the final
 aggregate passed **74 / 0 failed / 0 cancelled / 0 skipped**: 57 unit and 17
@@ -197,6 +221,8 @@ reaped the surviving descendant. Actual helper source was unchanged by that prob
 Mutation evidence is retained under run `279248c0-82a3-432f-9c52-64375775adc4`.
 Neither test execution nor these mocked host cases establish actual Docker layer,
 engine acquisition or daemon-failure behavior; those remain Docker acceptance work.
+
+### Execution frequency
 
 Run units while changing helpers; run both tooling suites before submitting tooling,
 policy or toolchain changes. Future CI should run both suites on push/PR changes to
@@ -254,20 +280,27 @@ type checks, audit comparison, limitations, and final Git status in the checkpoi
 report. Test execution transforms TypeScript; the separate compiler commands
 provide type-checking evidence.
 
-The prior checkpoint audit comparison recorded the same three pre-existing high
+The earlier Checkpoint 1 audit comparison recorded the same three pre-existing high
 package findings in the Prisma/config/Effect chain and no new findings; this is
 historical evidence, not a fresh audit. Nest decorator metadata and dependency
 injection still need verification in M2; Checkpoint 1 adds no alternative
 transformer. No PostgreSQL integrity claim follows from its infrastructure suite.
 
+The later [dependency-security evidence](#dependency-security-evidence) records
+three high and one critical finding against unchanged dependencies. Assess
+reachability, impact and approved remediation where necessary separately; do not
+treat lifecycle approval, functional tests or integration as vulnerability clearance.
+
 ## Checkpoint 1B — Planned CI foundation
 
 GitHub Actions on GitHub-hosted Linux is selected; Ubuntu WSL remains the local
-development environment. This checkpoint precedes Checkpoint 2. No workflow
-exists or is created by this documentation revision, and no hosted verification
-has occurred. The first implementation step is assessment of runner/runtime,
-lifecycle restrictions, usage allowances, and fresh-checkout generation, followed
-by reviewed workflow implementation.
+development environment. This checkpoint precedes Checkpoint 2. Stage A/B
+prerequisites are implemented and integrated; the CI workflow itself remains
+planned. Dependency-security assessment/approved remediation where necessary and
+formal Docker Stage C acceptance remain outstanding before hosted CI work at
+Checkpoint 1B.3. Verify remaining runner/runtime compatibility, usage allowances
+and fresh hosted generation rather than assuming local evidence proves them.
+No workflow exists and no hosted verification has occurred.
 
 Plan push and pull request runs using the committed lockfile and `npm ci`.
 Explicitly establish compatibility with Node `24.21.0`, npm `11.19.0`, and the
@@ -300,6 +333,8 @@ omitted datasource. The new configuration is included explicitly in
 development configuration/helper, and migrations are unchanged. The
 [setup guide](development-setup.md#prisma-validation-and-generation) owns usage and
 the distinction between this explicit path and a universal CLI security boundary.
+
+#### Historical Stage A execution evidence
 
 Preliminary verification on 2026-12-04 used a temporary source snapshot of tracked
 working-tree files plus the new config. Source hashes matched the implementation
@@ -407,13 +442,14 @@ the image and is checked before generation. The ignore file additionally exclude
 Git metadata, environment/secrets, host dependencies, generated clients, reports,
 outputs and caches, while retaining root `.env.example`, documentation and fixtures.
 The allowlist is deliberately scoped: review it when another implementation step
-requires new uncommitted inputs. Before the first commit, `.npmrc` is an explicit
-authorized untracked input; it is not obtained from a blanket untracked-file copy.
+requires new uncommitted inputs. Root `.npmrc` is now tracked in `614e711` and
+included in the integrated baseline. Before that commit it was an explicitly
+authorized untracked input, never obtained from a blanket untracked-file copy.
 Its exact content must be `strict-allow-scripts=true` followed by a newline. The
 host helper rejects other content without printing it. The ignore file makes a
 root-only exception for that policy while other `.npmrc` files remain excluded.
-Source hashes cover `.npmrc` and `package.json`. Commit the reviewed non-secret
-policy with the implementation; host npm configuration/tokens remain excluded.
+Source hashes cover `.npmrc` and `package.json`. Preserve the committed non-secret
+policy; host npm configuration/tokens remain excluded.
 No live repository directory is mounted. Before reading each overlay, the host
 rejects symlinks and unexpected types at every component below the canonical
 repository root. Canonical containment uses path components rather than a string
@@ -533,8 +569,17 @@ smoke run belong to this checkpoint. Formal Stage C must independently verify th
 reviewed implementation from its controlled context, repeat fresh builds/runs,
 inspect current evidence and security settings, and exercise actual failure,
 cancellation, missing-report and cleanup paths. Mocked helper tests are not Docker
-execution evidence. Hosted CI remains Checkpoint 1B.3; roadmap completion remains
-unchanged.
+execution evidence. Hosted CI remains Checkpoint 1B.3; overall CI foundation and
+M1 acceptance remain pending.
+
+### Historical Stage B execution and correction evidence
+
+The records below describe their specific implementation snapshots, not formal
+acceptance of the final integrated source. Failures remain failures and not-run
+stages remain not run. The [current acceptance boundary](#disposable-docker-verification--checkpoint-1b2b)
+and outstanding requirements above remain in force after PR #1 integration.
+
+#### Initial implementation and smoke attempts
 
 **Focused implementation evidence:** Both helper syntax checks and existing local
 type checks passed. Eight synthetic report checks covered the 22-case baseline,
@@ -584,6 +629,8 @@ container compatibility after generation.
 proposed after the blanket-suppression failure, but was never adopted. Native npm
 strict approval replaces that proposal. Do not invoke hooks manually, bypass
 checksums, or enable runtime networking to hide missing assets.
+
+#### Native-policy experiments and adoption
 
 **Controlled native-policy evidence:** Five isolated synthetic cases verified
 unreviewed rejection, approved execution, version-mismatch rejection, denial
@@ -657,6 +704,8 @@ offline suite required review before expansion. The approved implementation now
 shares one package fixture in the separate [tooling integration suite](#tooling-regression-tests);
 the registry offline suite remains unchanged.
 
+#### Dependency-security evidence
+
 Fresh installation reported 3 high and 1 critical npm vulnerability. A read-only
 audit of the unchanged lockfile also returned those four findings (exit `1`); the
 critical package is transitive `cross-spawn`, with Windows-related advisories
@@ -668,7 +717,7 @@ separate review before selecting CI audit policy. Functional verification is not
 a clean dependency-security result. The audit JSON is retained beside the first
 attempt's logs, separately from test evidence.
 
-### Independent review correction probes
+#### Independent review correction probes
 
 The initial correction probe run passed 34 of 39 scenarios. Five failures exposed
 npm refusing the same `/dev/null` file for both user/global configuration; separate

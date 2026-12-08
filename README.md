@@ -75,7 +75,7 @@ rather than a second version list here.
 | --- | --- |
 | Node.js and TypeScript | Declared runtime/compiler; local installation and type checks verified in earlier work. Workspaces use ESM and strict NodeNext settings. |
 | NestJS | Registry backend framework dependencies installed; application endpoints and authorization remain planned. |
-| PostgreSQL, Docker, Docker Compose | Pinned local database image and development service configured; isolated database-test lifecycle remains planned. |
+| PostgreSQL, Docker, Docker Compose | Pinned development database configured; disposable verification infrastructure implemented. Isolated PostgreSQL migration/enforcement testing remains planned. |
 | Prisma and `pg` | CLI, client, adapter, and driver dependencies installed; schema and initial SQL migration prepared. Migration application/enforcement remain unverified. |
 | MCP TypeScript SDK | MCP workspace dependency declared and locally installed as `@modelcontextprotocol/server`; server and tools remain planned. |
 | Vitest and Vite | Installed development dependencies supporting the implemented offline infrastructure suite and reporting. |
@@ -100,9 +100,10 @@ rather than a second version list here.
 Details belong in the [architecture](docs/architecture.md),
 [testing strategy](docs/testing.md), and
 [research reference](docs/research/legal-ai-references.md).
-Read [AGENTS.md](AGENTS.md) for collaboration, configuration ownership, and review
-requirements. The developer retains responsibility for staging and publishing
-changes.
+Follow the [development workflow](docs/development-workflow.md) for proportionate
+research, cohesive task branches, verification and independent review. Read
+[AGENTS.md](AGENTS.md) for mandatory rules and authorization boundaries. The
+developer retains responsibility for staging and publishing changes.
 
 ## Repository structure
 
@@ -115,13 +116,20 @@ changes.
 │   │   ├── src/config/       # Development database configuration helper
 │   │   └── test/             # Offline infrastructure tests and shared settings
 │   └── mcp-server/           # SDK dependency and TypeScript workspace configuration
-├── docs/                     # Architecture, roadmap, and testing documentation
+├── docs/                     # Architecture, workflow, setup, roadmap, and testing
 │   └── research/             # Living architectural research reference
 ├── fixtures/matters/ALA-DEMO-001/  # Fictional acceptance specification
+├── scripts/
+│   ├── test/                 # Node tooling runner, regressions, and fixtures
+│   ├── verify-container.mjs  # Policy, asset, and runtime verification
+│   └── verify-docker.mjs     # Controlled source snapshot and disposable lifecycle
 ├── AGENTS.md
+├── Dockerfile.verify         # Verification image; not application deployment
+├── .dockerignore
 ├── compose.yaml
 ├── .env.example
 ├── .gitignore
+├── .npmrc                    # Non-secret native strict lifecycle policy
 ├── .nvmrc
 ├── package.json
 ├── package-lock.json
@@ -189,10 +197,22 @@ run's exit status and report. Restricted sandboxes can suppress subprocess outpu
 use a normal WSL terminal to verify console/exit-code probes rather than removing
 their assertions.
 
-GitHub Actions CI is approved but unimplemented. Checkpoint 1B will establish
-fresh-checkout offline verification before Checkpoint 2 introduces Zod-based
-test-target guards. Database verification will join CI in later M1 phases.
-See [testing details and limitations](docs/testing.md).
+Root JavaScript verification helpers have a separate Node regression suite:
+
+```bash
+npm run test:tooling
+```
+
+The tooling runner rejects required files with no executed tests, including
+passing file wrappers and skipped/TODO-only files. Linux process tests require
+additional prerequisites described in [testing details](docs/testing.md#tooling-regression-tests).
+Tooling tests require neither a Docker daemon nor PostgreSQL.
+
+Stage B verification infrastructure is integrated through PR #1. Formal Docker
+Stage C acceptance of the final source remains outstanding. GitHub Actions is
+approved but unimplemented; hosted verification and the overall CI foundation
+remain pending before Checkpoint 2's Zod guards. Database verification joins CI
+in later M1 phases. See [verification boundaries](docs/testing.md).
 
 ## Development status
 
@@ -200,9 +220,9 @@ See [testing details and limitations](docs/testing.md).
 | --- | --- |
 | Foundations | npm workspaces, runtime configuration, development PostgreSQL configuration, and Prisma tooling established; earlier connectivity checks recorded. |
 | Matter model | Nine Prisma models and an initial SQL migration exist. SQL is prepared and statically reviewed; fresh migration application and database enforcement are unverified. |
-| Local testing | Testing infrastructure, offline suite, JSON reporting, and application/test type checks implemented with recorded passing results. |
-| Current planning | Architecture/roadmap reconciliation introduces incremental CI and Zod; documentation review precedes implementation. |
-| Next implementation | Checkpoint 1B CI foundation, then Checkpoint 2 runtime validation and offline guards; both pending. |
+| Local verification | Credential-free Prisma generation, native npm lifecycle approvals, isolated verification infrastructure and permanent tooling regressions are integrated. Local tests and compiler checks have recorded passing results; integration does not establish formal acceptance. |
+| Remaining CI foundation | Dependency-security assessment and approved remediation where necessary, formal Docker Stage C acceptance, GitHub Actions implementation and hosted verification remain outstanding. |
+| Later implementation | Checkpoint 2 Zod guards, isolated database migration/enforcement verification, and subsequent application milestones remain pending. |
 | Application workflow | Backend endpoints/authorization, CLI operations, MCP server/tools, and briefing agent/evaluations remain planned. No complete product demonstration has run. |
 
 The [roadmap](docs/roadmap.md) is authoritative for milestone status, dependencies,
@@ -215,6 +235,8 @@ verification.
 - [Architecture](docs/architecture.md): responsibilities, evidence boundaries,
   runtime validation, CI decisions, alternatives, and trade-offs.
 - [Roadmap](docs/roadmap.md): M0–M6 delivery sequence and observable completion gates.
+- [Development workflow](docs/development-workflow.md): research-driven planning,
+  branch/review/integration lifecycle, documentation ownership, and requested handovers.
 - [Development setup](docs/development-setup.md): prerequisites, private configuration,
   database setup, Prisma tooling, and troubleshooting.
 - [Testing](docs/testing.md): commands, infrastructure evidence, planned CI,

@@ -11,6 +11,9 @@ The governing references are the [project instructions](../../AGENTS.md),
 [architecture](../architecture.md), [roadmap](../roadmap.md), and fictional
 [ALA/DEMO/001 acceptance scenario](../../fixtures/matters/ALA-DEMO-001/acceptance.md).
 They take precedence over architectural inspiration from external projects.
+The [development workflow](../development-workflow.md) owns task planning,
+branching, implementation, independent review, and authorized Git integration;
+this guide owns the research methods and records used within that lifecycle.
 
 Research objectives are to understand suitable backend, MCP, and agent patterns;
 evaluate evidence grounding and exact-version citations; and identify security,
@@ -34,8 +37,8 @@ as research references, not a recommendation to adopt their code or dependencies
 The repository links were supplied by the developer. External documentation and
 source code have not been accessed for this document. Licensing, actual
 capabilities, compatibility, maintenance activity, and security properties remain
-unconfirmed for every entry. The earlier platform review mentioned in the task
-is context; no findings from that review are asserted here without its sources.
+unconfirmed for every entry. The developer's earlier platform review supplies
+context; no findings from that review are asserted here without its sources.
 
 ## 3. Research areas mapped to existing roadmap milestones
 
@@ -54,9 +57,12 @@ not additional delivery milestones or prerequisites.
 | M6 — Demonstration and handover | Which operational practices help reproduce the local demonstration and explain its limits? MikeOSS and CaseCite are candidate references. | End-to-end execution, repeatable setup, actual test reports, and a requested milestone handover provide evidence. Self-hosting research does not introduce a deployment platform requirement. |
 
 Continuous local testing begins with M1 Phase A and accompanies each feature.
-Checkpoint 1 is completed. The approved revision introduces GitHub Actions
-foundation work at Checkpoint 1B before Checkpoint 2, then expands CI with each
-phase/milestone. Zod is the approved runtime-validation technology, with
+Checkpoint 1 and Stage A/B verification prerequisites are integrated into
+`staging` at `a4673fe` through PR #1. Formal Docker Stage C acceptance and hosted
+CI remain outstanding; the [roadmap](../roadmap.md) owns the complete status,
+including dependency-security assessment. GitHub Actions foundation remains at
+Checkpoint 1B before Checkpoint 2 and expands with each phase/milestone.
+Zod is the approved runtime-validation technology, with
 component-owned schemas and a version still to assess; it was not selected from
 these external references. See [architecture decisions](../architecture.md#runtime-validation-and-schema-ownership)
 and [testing plans](../testing.md). This research reference adds no implementation
@@ -67,13 +73,16 @@ authorization or milestone commitments of its own.
 1. **Start from the implementation requirement.** Name the milestone, problem,
    existing acceptance criterion, and simplest local approach. State what would
    justify investigating an alternative. Time spent researching must serve that
-   question rather than accumulate features.
+   question rather than accumulate features. Investigate relevant references only;
+   do not survey all three projects for every feature. Record when existing local
+   evidence or official documentation already resolves the question.
 2. **Choose relevant sources.** Consult applicable official technical
    documentation for the installed versions and the question at hand. Consult
    selected external documentation when useful and within the authorized scope.
    Record what was actually accessed, its revision or version when available,
-   and its limitations. The current documentation task authorizes no source-code
-   inspection, cloning, installation, or external execution.
+   and its limitations. Stay within the current task's authorization: selecting a
+   reference grants no permission to clone, inspect code, install dependencies,
+   execute an external application, send records, or introduce an integration.
 3. **Separate claims from evidence.** Label user-supplied investigation targets,
    source-documented claims, assumptions, inferences, independently verified
    findings, and adopted decisions separately. A README claim is a documented
@@ -88,12 +97,19 @@ authorization or milestone commitments of its own.
    requires evaluation and developer approval. Independently adapting a pattern
    must still fit the authorized milestone and existing project requirements.
    Configuration remains developer-owned unless a specific task is delegated.
-6. **Verify locally and update the record.** Use fictional data, relevant
-   automated tests, type checks, and appropriate static checks. Record commands,
-   executed test files, total/passed/failed/skipped counts, errors and established
-   resolutions, limitations, outstanding risks, and Git status. Distinguish
-   proposed, implemented, statically reviewed, and execution-verified outcomes.
-   Do not substitute an external example's results for local evidence.
+6. **Verify and update the finding.** Follow the [development workflow](../development-workflow.md#implementation-and-review-lifecycle)
+   and [testing guide](../testing.md) for implementation, verification, review,
+   and reporting. Use fictional data and record actual evidence in the template
+   below. Distinguish proposed, implemented, statically reviewed, and
+   execution-verified outcomes. An external example's results never substitute
+   for local evidence.
+
+Keep feature-specific records in this document using the existing template until
+substantive findings justify separate files. Name the feature question, inspected
+sources, relevant findings, alternatives, evidence classification, proposed
+decision, required approval, verification, and revisit conditions. Preserve earlier
+decisions when recording superseding evidence. Accepted durable architecture and
+operational instructions belong in their owning documents, linked from the record.
 
 Preserve these architectural boundaries throughout:
 
@@ -137,6 +153,12 @@ finding may have a different classification from its parent project reference.
 | **Defer** | Retain a question or approach for possible future investigation, without a roadmap commitment. |
 | **Reject** | Record why an approach is unsuitable for the evaluated requirement and conditions. |
 
+Adoption is an accepted decision expressed through these classifications, such as
+**Adapt** or **Integrate**, with the applicable evaluation and approval. Learning
+without implementation can remain **Reference** or **Defer**, with concepts and
+revision topics recorded separately. Neither adoption nor learning is a competing
+classification or evidence of implementation, mastery, or independent assessment.
+
 ## 6. MCP Dev Summit resources and official technical documentation
 
 MCP Dev Summit resources can suggest architectural questions and local
@@ -144,7 +166,8 @@ experiments. When a presentation informs a decision, record the deck title and
 slide title or number, the relevant claim, and a test that can be run locally.
 If the source is unavailable, ask the developer for the slide or excerpt before
 attributing a finding to it, as required by [AGENTS.md](../../AGENTS.md).
-No summit deck or slide was supplied or reviewed for this document.
+No reviewed summit deck or slide is currently recorded here; add attributed
+findings only when the relevant material has actually been inspected.
 
 Official documentation establishes API contracts, supported configuration, and
 version-specific behavior to investigate; external applications provide
@@ -152,7 +175,7 @@ comparisons. Neither replaces verification in this repository. Relevant future
 sources include the MCP specification and TypeScript SDK, NestJS, Prisma,
 PostgreSQL, node-postgres (`pg`), Node.js, TypeScript, Vitest, and Docker
 documentation when the milestone requires them. This is a source-selection
-guide, not a claim that those external materials were accessed in this task.
+guide, not a claim that those external materials have been reviewed for a finding.
 
 Where sources disagree, record the versions, conflicting claims, and a local
 test or unresolved question. Do not silently change an agreed project decision
@@ -169,9 +192,9 @@ or runtime results reported there.
 
 | Project | Adoption status | External documentation review | Independent verification | Licensing and integration decision |
 | --- | --- | --- | --- | --- |
-| Judicex | Reference | Not performed in this task | None | Unconfirmed; no component adoption approved |
-| MikeOSS | Reference | Not performed in this task | None | Unconfirmed; no component adoption approved |
-| CaseCite | Reference | Not performed in this task | None | Unconfirmed; no component adoption approved |
+| Judicex | Reference | No review recorded | None recorded | Unconfirmed; no component adoption approved |
+| MikeOSS | Reference | No review recorded | None recorded | Unconfirmed; no component adoption approved |
+| CaseCite | Reference | No review recorded | None recorded | Unconfirmed; no component adoption approved |
 
 Repository URLs have not been opened or validated. No source code was inspected,
 repositories cloned, dependencies installed, external applications run, or
@@ -188,10 +211,13 @@ existing open decisions. Research findings must not settle them implicitly.
 Update findings incrementally when a real implementation question arises or new
 evidence changes a conclusion. Preserve prior decisions and explain revisions;
 do not mark work verified merely because a reference documents it. Keep
-application decisions and operational documentation here. Transferable learning
+application decisions and operational documentation in this repository under
+their [document owners](../development-workflow.md#documentation-ownership). Transferable learning
 may be identified for Career Skills Lab, but that separate repository must not
 be accessed or modified without explicit authorization. Meaningful verified
 milestone handovers remain subject to the existing explicit-request rule.
+The complete [handover template](../development-workflow.md#milestone-handover-template)
+belongs to the development workflow; this research record does not trigger one.
 
 ## 8. Reusable research finding and engineering decision template
 
