@@ -23,10 +23,14 @@ CLI. An authorized registry user can ask a read-only briefing agent:
   compiler checks passed in earlier execution. Final independent review closed
   the empty-suite P2 using retained evidence/source consistency; fresh subprocess
   probes were blocked by EPERM. These are not new runs by this documentation task.
-- **Next work within Checkpoint 1B:** Dependency-security assessment and approved
-  remediation where necessary, formal Docker Stage C acceptance of the exact
-  final source, then GitHub Actions implementation/hosted verification. Overall
-  CI foundation acceptance remains pending, followed by Checkpoint 2's Zod guards.
+- **Checkpoint 1B.2 closed:** Dependency assessment/remediation and exact-revision
+  formal Docker acceptance at `b41a11f` passed, with independent acceptance review
+  and developer closure/security reaffirmation on 8 December 2026. Recorded
+  acceptance results: 22 registry tests, 74 tooling tests and both compiler checks
+  passed; bundled Effect remains under restricted temporary acceptance.
+- **Next work:** Checkpoint 1B.3 — GitHub Actions implementation, followed by 1B.4
+  hosted CI verification and 1B.5 CI foundation acceptance. Checkpoint 2's Zod
+  guards and PostgreSQL migration execution/enforcement work remain pending.
 
 A demonstrably correct answer identifies the represented client and parties,
 distinguishes a held court session from a scheduled hearing, and cites exact
@@ -93,15 +97,20 @@ native lifecycle approval, and permanent regressions; the recorded latest local
 results are 74 tooling tests (57 unit, 17 integration), 22 registry offline tests,
 and both compiler checks passing. See [testing evidence and limits](testing.md).
 
-Stage B implementation is integrated, not formally accepted by Docker execution
-of the final source. Dependency-security assessment remains outstanding: the
-later recorded audit has three high and one critical finding, distinct from the
-earlier three-high result. Assess the findings and obtain approval for necessary
-remediation; no fresh audit, fix, or vulnerability exception is claimed here.
-Formal Stage C and Checkpoint 1B.3 hosted CI remain pending before the overall
-Checkpoint 1B gate and **Checkpoint 2** Zod validation can complete. Provisioning
-and migrations remain Phase B work after offline guards pass. No tests, audits,
-Docker, hosted CI, or database operations ran for this documentation update.
+Dependency assessment (1B.2C.1) and targeted remediation (1B.2C.2) are integrated
+through PR #3 at `b41a11f5e3169d6e10b16c19d57394bccd862c57`. Formal Stage C
+(1B.2C.3) accepted that exact revision on 8 December 2026; independent review was
+satisfactory and the developer approved Checkpoint 1B.2 closure. Full/production
+audits at acceptance returned zero findings, while bundled Effect remains affected
+under the restricted acceptance reaffirmed by the developer. Reassess before hosted
+CI approval or on an existing trigger, with the unchanged 7 January 2027 deadline.
+See the [formal acceptance record](testing.md#formal-docker-acceptance-and-closure--checkpoint-1b2c3)
+for runs, evidence and limitations.
+
+**Resume at Checkpoint 1B.3 — GitHub Actions implementation.** Hosted CI verification
+(1B.4) and CI foundation acceptance (1B.5) remain outstanding before Checkpoint 2.
+Provisioning/migrations remain Phase B work after offline guards pass. No tests,
+audits, Docker, hosted CI or database operations ran for this documentation update.
 
 ## Architecture and evidence boundaries
 
@@ -137,7 +146,9 @@ Evidence links identify tracked implementation files. M1 retains the migration's
 origin commit and object paths for auditability; that commit is included in the
 integrated baseline. Committed migration evidence does not establish PostgreSQL
 execution or constraint enforcement. Stage A/B generation and preliminary smoke
-evidence do not establish final-source Docker acceptance or hosted compatibility.
+evidence alone do not establish final-source Docker acceptance or hosted compatibility.
+Formal exact-revision acceptance is recorded separately in the testing guide;
+hosted compatibility remains unverified.
 
 ## Delivery milestones
 
@@ -343,7 +354,7 @@ Zod runtime validation are approved directions, not implemented capabilities.
 ##### Checkpoint 1B — Continuous Integration Foundation (in progress)
 
 **Dependencies:** Checkpoint 1 and the reviewed CI design; completed Stage A/B
-prerequisites below do not satisfy the remaining formal/hosted acceptance.
+prerequisites and formal Docker acceptance below do not satisfy hosted acceptance.
 
 **Outcome:** Actual push and pull request runs reproduce the offline foundation
 from a fresh checkout on GitHub-hosted Linux, with no database access.
@@ -360,7 +371,7 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
   [host](../scripts/verify-docker.mjs) and [runtime](../scripts/verify-container.mjs)
   helpers for controlled snapshots, non-root network-disabled verification,
   bounded termination, current reports, and owned-resource cleanup. Formal
-  execution of these safeguards against the exact final source remains below.
+  execution of these safeguards is recorded under completed Checkpoint 1B.2 below.
 - [x] **Implemented:** Commit [.npmrc](../.npmrc) and exact-version native npm
   approvals in the [root manifest](../package.json), with policy and engine-asset
   checks. Recorded fresh-install and smoke results remain preliminary evidence
@@ -377,22 +388,38 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
 - [x] **Integrated:** Merge PR #1 at `a4673fe`, including Stage B commit `614e711`.
   Integration does not establish formal Docker, PostgreSQL, or hosted CI acceptance.
 
-**Outstanding acceptance and hosted CI work:**
+**Checkpoint 1B.2 — Reproducible Docker verification (closed, 8 December 2026):**
 
-- [ ] Assess dependency-security findings, distinguishing the earlier three-high
-  audit from the later three-high/one-critical result; review reachability and
-  obtain approval for remediation where necessary. Do not silently introduce
-  vulnerability exceptions or claim a fresh audit/remediation from these records.
-- [ ] Complete formal Docker Stage C acceptance of the exact final reviewed source:
-  fresh controlled-context builds/runs, security and current-evidence inspection,
-  and actual failure, cancellation, missing-report and cleanup paths. Previous
-  successful smoke snapshots and mocked tests do not satisfy this requirement.
+- [x] **1B.2A — Execution verified:** Credential-free generation after fresh locked
+  installation with networking disabled; nine-model artifacts and embedded schema
+  checked at the accepted revision. Development Prisma settings remain unchanged.
+- [x] **1B.2B — Implemented, reviewed and execution verified:** Isolated verification
+  infrastructure, native strict lifecycle approvals, permanent tooling regressions
+  and empty-suite safeguards; current-run extraction and owned cleanup passed.
+- [x] **1B.2C.1 — Assessed:** Review the earlier three-high and later three-high/one-critical
+  findings, dependency paths, bundled code and practical reachability separately.
+- [x] **1B.2C.2 — Remediated and approved within restrictions:** Resolve cross-spawn
+  `7.1.2` and separately resolved Effect `3.22.6`; preserve Prisma `7.10.1` and
+  lifecycle approvals. Acceptance audits exited zero with zero findings, not clearance
+  of bundled Effect. Developer reaffirmed its restricted temporary acceptance on
+  8 December 2026; reassess before hosted CI approval, by 7 January 2027 or sooner
+  on a trigger. The bundled vulnerability is not fixed.
+- [x] **1B.2C.3 — Formal Docker acceptance:** Exact committed revision
+  `b41a11f5e3169d6e10b16c19d57394bccd862c57`, all 51 source hashes matching,
+  fresh pull/no-cache build, actual runtime security inspection, generation,
+  both compiler checks, 22 registry and 74 tooling tests passed. Real failing-test,
+  missing-report and cancellation controls rejected correctly; owned cleanup and
+  unrelated-resource preservation passed. A separate cache-enabled diagnostic
+  inspected 17 layers. See [evidence and limitations](testing.md#formal-docker-acceptance-and-closure--checkpoint-1b2c3).
+- [x] **Overall 1B.2 — Closed:** Independent acceptance review satisfactory; developer
+  approved closure and the Stage C security reaffirmation on 8 December 2026.
+  Review of retained evidence is not an independent rerun.
+
+**Checkpoint 1B.3 — GitHub Actions implementation (next):**
+
 - [ ] Assess hosted Linux image/tool compatibility, repository Actions availability,
   usage allowances, artifact retention/cost, and explicit Node `24.21.0` / npm
   `11.19.0` compatibility. Record actual versions and runner image information.
-- [ ] Verify fresh hosted-runner installation and generation using the implemented
-  generation-only path without development credentials, connection, or migration.
-  The development config still loads `.env`; it is not the CI generation path.
 - [ ] Plan and implement push and pull request verification with trusted actions
   reviewed and pinned to full immutable commit SHAs, minimal permissions, and safe
   treatment of untrusted PR code. No privileged execution of PR code or deployment.
@@ -405,13 +432,25 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
   distinguish missing reports caused by failed setup from successful verification.
   Missing expected tests, install/generation/type/test errors, and required artifact
   failures must not yield a green workflow.
+
+**Checkpoint 1B.4 — Hosted CI verification (after 1B.3):**
+
+- [ ] Verify fresh hosted-runner installation and generation using the implemented
+  generation-only path without development credentials, connection, or migration.
+  The development config still loads `.env`; it is not the CI generation path.
 - [ ] Verify actual push and PR runs and controlled failure behavior; record commands,
   executed files, totals/passed/failed/skipped, runtime, artifacts, and limitations.
   CI must have no development DB credentials, connections, provisioning, or migrations.
 
-GitHub Actions implementation and actual hosted verification are Checkpoint 1B.3;
-no workflow exists yet. All original CI requirements remain in these unchecked
-items and the acceptance gate below. Stage B integration completes neither
+**Checkpoint 1B.5 — CI foundation acceptance (after 1B.4):**
+
+- [ ] Reassess bundled-Effect risk before hosted CI approval under the existing
+  restrictions/deadline; obtain the required developer decision.
+- [ ] Review hosted success/failure evidence against every acceptance requirement
+  below and obtain developer approval for the overall CI foundation.
+
+No workflow exists yet. All original CI requirements remain in the unchecked
+1B.3–5 items and acceptance gate below. Closing 1B.2 completes neither
 Checkpoint 1B nor M1.
 
 **Acceptance:** Fresh-checkout install, assessed client generation, both type checks,
@@ -893,10 +932,11 @@ the implementation, commands, verification, unresolved limits, and resume point.
   CLI/MCP, and permission/membership policy for creating a matter.
 - Choose the MCP transport and agent runtime/model, including local operational
   configuration and how repeatable evaluations record runtime changes.
-- Assess outstanding dependency-security findings and required approved remediation.
-  Complete formal Stage C acceptance of the final source, then verify hosted Linux
-  compatibility, usage allowances, workflow permissions/action pins/artifact policy,
-  and the implemented credential-free generation path as Checkpoint 1B completes.
+- Verify hosted Linux compatibility, usage allowances, workflow permissions/action
+  pins/artifact policy and credential-free generation as Checkpoint 1B completes.
+  Reassess the restricted bundled-Effect risk before hosted CI approval or sooner
+  on a trigger; the absolute 7 January 2027 deadline remains. Stage C is closed,
+  not a pending decision.
 - Assess Zod compatibility, existing dependency copies, exact version, audits,
   lifecycle scripts, and lockfile before Checkpoint 2 installation. Finalize the
   literal run-derived name templates and UUID normalization in its contract.

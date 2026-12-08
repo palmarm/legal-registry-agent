@@ -12,24 +12,27 @@ Stage B was integrated into `staging` at `a4673fe`, the merge of PR #1.
 Stage A credential-free generation is committed in `dd46038`; Stage B isolated
 verification infrastructure, native npm policy, tooling regressions, and the
 empty-suite execution guard are committed in `614e711`. Implementation and
-independent review are complete for Stage B; formal acceptance is separate.
+independent review are complete for Stage B. Formal Docker acceptance, independent
+acceptance review and developer closure of Checkpoint 1B.2 are now recorded
+[below](#formal-docker-acceptance-and-closure--checkpoint-1b2c3).
 
 | Area | Status and evidence boundary |
 | --- | --- |
 | Checkpoint 1 | Implemented in `795639d`; its original **7 passed, 0 failed, 0 skipped** and both compiler checks remain historical results. |
-| Stage A / 1B.2A | Generation-only config implemented and preliminarily verified using existing installed dependencies, without development credentials. |
+| Stage A / 1B.2A | Credential-free generation implemented; fresh locked-install, network-disabled execution verified at formal acceptance. |
 | Stage B / 1B.2B | Verification image/helpers, strict lifecycle approvals and permanent regressions integrated. Latest recorded results: **74 tooling tests**, **22 registry offline tests**, and both compiler checks passed. |
 | Final Stage B review | Empty-suite P2 closed using retained execution evidence, matching source hashes and preservation checks. Fresh subprocess probes were blocked by EPERM; they were not successful independent reruns. |
-| Dependency security | [Checkpoint 1B.2C.2](#targeted-dependency-security-remediation--checkpoint-1b2c2) updates cross-spawn and mitigates separately resolved Effect. Fresh full/production audits report zero findings; bundled Effect remains affected, its proposed risk disposition is unapproved, and the overall security gate remains open. |
-| Formal Docker Stage C | Exact final-source acceptance, fresh runs and actual failure/cancellation/evidence/cleanup checks remain outstanding. Earlier smoke snapshots are preliminary evidence only. |
-| Checkpoint 1B.3 / hosted CI | No GitHub Actions workflow or hosted verification yet; overall CI foundation acceptance remains pending. |
+| Dependency security / 1B.2C.1–2 | Assessment and targeted remediation complete. Acceptance full/production audits reported zero findings; bundled Effect remains affected under the developer-approved restricted temporary acceptance, reaffirmed on 8 December 2026. |
+| Formal Docker Stage C / 1B.2C.3 | Exact revision `b41a11f` accepted on 8 December 2026, including real Docker negative controls and cleanup. Independent review satisfactory; developer approved Checkpoint 1B.2 closure. Earlier smoke snapshots remain preliminary evidence only. |
+| Checkpoints 1B.3–5 | GitHub Actions implementation is next; hosted CI verification and overall CI foundation acceptance remain pending. |
 | Checkpoint 2 and Phase B/C | Zod test-target guards, isolated PostgreSQL migration execution and integrity/privilege tests remain pending. |
 
 Commands and safeguards below describe current implementation or explicitly
 planned work. Sections labeled historical retain source/checkpoint-specific
 results, failures and limitations. The Checkpoint 1B.2C.2 record below identifies
-its new execution evidence separately. Generated reports are local artifacts,
-not hosted or formal Docker acceptance evidence by themselves.
+its remediation execution evidence separately. The formal acceptance record links
+retained execution evidence; inspecting it for this documentation update is not a
+new execution. Local artifacts do not establish hosted CI success.
 
 ## Dependencies and configuration
 
@@ -228,9 +231,9 @@ Run units while changing helpers; run both tooling suites before submitting tool
 policy or toolchain changes. Future CI should run both suites on push/PR changes to
 those inputs, alongside registry verification, once its Linux prerequisites are
 verified. Keep application-only iteration on the existing registry commands.
-Formal Stage C still needs fresh controlled-context Docker runs of the exact final
-snapshot and actual security, evidence, failure, cancellation and cleanup checks.
-No Docker acceptance or hosted CI success follows from these regressions.
+The [formal Stage C record](#formal-docker-acceptance-and-closure--checkpoint-1b2c3)
+separately establishes exact-revision Docker execution and actual negative controls.
+No Docker acceptance or hosted CI success follows from these regressions alone.
 
 ## What the infrastructure tests establish
 
@@ -364,8 +367,9 @@ evidence; retain required records before removing them.
 
 **Bundled Effect: developer-approved restricted temporary risk acceptance.**
 The project developer explicitly approved this disposition on 8 December 2026.
-This dated decision supersedes earlier pending-approval wording in this guide;
-it does not establish formal Docker acceptance or hosted CI approval.
+The developer reaffirmed this restricted acceptance on 8 December 2026 after
+reviewing the Stage C security reassessment. Stage C security review is complete;
+this decision does not establish hosted CI approval or fix the bundled code.
 Prisma's CLI artifact
 `node_modules/prisma/build/cli.js` remains byte-identical to the assessed bundle
 (SHA-256 `4ab8a95f0072dfa7c3db869a5ff8f775499f22c346a4556991c0ae28eb1220fd`).
@@ -379,21 +383,125 @@ reachability through this project's CLI usage has not been established.
 | Affected component | GHSA-7589-6fvf-x4pw in Effect `3.20.0` bundled into Prisma CLI `7.10.1`. |
 | Current exposure | Developer-controlled configuration/schema and tooling; no project-owned affected TemplateLiteral validation or demonstrated external input path. Uncertain bundled reachability remains. |
 | Restrictions | Limit usage to reviewed development/verification operations; do not expose affected tooling or validators to registry users, agent users or untrusted inputs. Preserve credential isolation, strict lifecycle approvals and network-disabled verification. This acceptance does not authorize production deployment or suppression of future audit findings. |
-| Review date | 2027-01-07, or before formal Stage C/hosted CI approval, whichever is earlier. |
+| Review deadline | Absolute deadline remains 2027-01-07. The required pre-Stage C reassessment and developer reaffirmation are complete; reassess again before hosted CI approval, or sooner on any trigger below. No deadline extension is granted. |
 | Upstream trigger | Reassess immediately when a supported stable upstream fix becomes available; inspect the replacement artifact and rerun generation, compilers, tests, engine checks and audits. |
 | Immediate reassessment | New reachability evidence/advisory, externally controlled input, exposed tooling/service, platform changes, or Prisma/Effect upgrades. |
 | Override removal | Remove the scoped Effect override when a supported parent supplies patched Effect natively and compatibility verification passes. |
-| Approval and gate | Decision owner: project developer. Explicit approval date: 8 December 2026. Only the restricted bundled-Effect residual risk is temporarily accepted; the bundled vulnerability is not fixed. Formal committed/integrated Docker Stage C acceptance and hosted CI remain outstanding. |
+| Approval and gate | Decision owner: project developer. Explicit approval and reaffirmation date: 8 December 2026. Only the restricted bundled-Effect residual risk is temporarily accepted; the bundled vulnerability is not fixed. Developer approved Stage C/Checkpoint 1B.2 closure; hosted CI requires another reassessment and its own approval. |
+
+## Formal Docker acceptance and closure — Checkpoint 1B.2C.3
+
+**Accepted revision:** `b41a11f5e3169d6e10b16c19d57394bccd862c57`, executed
+8 December 2026 using the real Linux Docker daemon (`29.8.2`). Checkpoint 1B.2
+is closed following independent acceptance review and explicit developer approval.
+This closes generation, verification infrastructure, dependency-security assessment
+and remediation, and formal Docker acceptance (1B.2A/B/C.1–3), not Checkpoint 1B
+or M1 as a whole.
+
+**Retained evidence (ignored local artifacts):**
+
+- [Exact-run host record](../apps/registry-api/.vitest/docker/aa5470e7-54bf-4a65-9122-79161801841d/host.json),
+  with `run.json`, `assets.json`, `offline.json`, source manifest and logs beside it.
+- [Acceptance summary](../apps/registry-api/.vitest/acceptance/20e8cd16-2fa7-4ea5-9926-4b149eb6e639/acceptance-summary.json),
+  with source/hash validation, actual container inspection, audits, tooling results,
+  layer inspection, negative-control evidence and resource-preservation records.
+
+These paths are retained evidence, not tracked fresh-checkout inputs. The summary
+records the pre-approval state; this dated closure records the subsequent developer
+approval and independent verdict. No tests, audit or Docker operations were repeated
+for this documentation update.
+
+### Exact-revision execution and layer diagnostic
+
+Run `aa5470e7-54bf-4a65-9122-79161801841d` executed the unchanged authoritative
+`node scripts/verify-docker.mjs`. All **51 source hashes** matched the committed
+revision, including both workspace manifests; no unauthorized source overlays,
+development configuration, host dependencies, generated client or old reports
+entered the context. The fresh build used `--pull --no-cache --platform linux/amd64`
+and pinned official base image
+`node:24.21.0-bookworm@sha256:9af606de2e947cfb3f276633b7c5130c4cd22365aa10f5a647b7675d5cfce0c0`.
+Node **24.21.0** / npm **11.19.0** were verified. Locked installation under native
+strict lifecycle enforcement ran only the approved Prisma preinstall and
+`@prisma/engines` postinstall hooks; no client existed after installation.
+
+Engine package `7.10.1`, platform `debian-openssl-3.0.x`, executable mode `0755`,
+revision `d1b3f377ca835d73fd50954a5e22128b9ebdd6b8` and SHA-256
+`7116e00278a793ee13db6f0a732c1aaec10f795a37bc02e3a7df3b06b2f1311f`
+agreed with retained Prisma checked-download checksum evidence. No independent
+upstream checksum response was fetched.
+
+Actual container inspection confirmed user `1000:1000` (runtime UID 1000), network `none`,
+all capabilities dropped, no-new-privileges, no privileged execution, published
+ports or mounts, and no injected development database credentials. Explicit
+credential-free generation succeeded with networking disabled; fresh entry points,
+all nine model exports and the embedded source schema were verified. Both compiler
+checks passed; the registry suite passed **22/22** across two files, with no
+failures, skips or TODOs. Current-run extraction and authoritative validation of
+identity, freshness, independent suite inventory, counts and hashes passed without
+path rewriting. Container and host exited **0**.
+
+Separate diagnostic `4109d575-884e-4074-8b67-97e9a4ff0b5f` used a **cache-enabled**
+build, not the uncached acceptance run. Its source-manifest SHA-256 matched that run:
+`78875709a0a48800663a27d9e78f54fdce3fa8c4dd7b70b7a14361903458ca54`.
+Inspection of all **17 exported image layers** found no npm-cache entries and
+preserved the executable engine and three required Prisma cache/checksum files.
+The diagnostic image, export and context were removed; no size benchmark is claimed.
+
+A separate `npm run test:tooling` passed **74** actual test results (57 unit,
+17 integration), with zero failures, cancellations, skips or TODOs, in 225.08 seconds.
+The execution guard required nonempty actual test execution in all four entry files;
+these host tooling tests do not substitute for the real Docker controls below.
+
+### Actual Docker negative controls and cleanup
+
+Only isolated fixture runtime helpers were intentionally modified; these runs
+are not exact-revision success evidence. The host helper and production deadlines
+remained unchanged, and every scenario used the real Docker CLI and daemon.
+
+| Control / run ID | Observed result |
+| --- | --- |
+| A — failing registry test: `57c96fc3-5327-45e2-84c4-41bf4ff96533` | Container/host exited **1**. The added harmless failing assertion produced 22 passes and 1 failure; valid failing evidence was retained and authoritatively validated. Primary verification failure was preserved. |
+| B — missing current report: `23e9ffac-43f1-469f-8859-7729b3b3105f` | Runtime checks, including 22 tests, passed; container exited **0**. Removing its current report caused required host extraction to fail and host exit **1**, before JSON validation. Host `tests: not_run` means no validated host-side test evidence was available, not that runtime tests did not execute. No historical report substituted. |
+| C — cancellation: `a6b6fbcd-87c0-435b-a0c1-2745bc13ac6e` | Actual runtime readiness preceded SIGINT. Host preserved `cancelled` and exit **130**; daemon-managed container activity persisted until explicit owned cleanup removed it. Cleanup completed approximately **13.37 seconds** after the signal. Generation/tests were not reached. |
+
+All acceptance-owned containers/images, temporary contexts, fixture copies and
+diagnostic resources were removed. Seven pre-existing containers, ten images,
+five networks and three volumes were preserved. Permitted shared base images
+and build cache remained; no global pruning, database operations or credential
+access occurred. All 51 tracked files remained unchanged during acceptance.
+
+### Review, security reaffirmation and limits
+
+The independent review concluded: “Formal Docker acceptance satisfactory; ready
+for developer approval and checkpoint closure.” It reviewed retained evidence;
+it did not independently repeat the execution. The developer has now approved
+closure and reaffirmed the [restricted bundled-Effect disposition](#targeted-dependency-security-remediation--checkpoint-1b2c2)
+on 8 December 2026. The Stage C security reassessment is complete: full and
+production-subset audits both exited **0**, with zero reported findings; resolved
+Effect `3.22.6` remains mitigated and cross-spawn `7.1.2` remediated. No supported
+stable upstream Prisma remediation was identified during that reassessment.
+Bundled Effect `3.20.0` remains affected and complete reachability remains uncertain.
+The original restrictions, immediate reassessment triggers, override-removal rule
+and **7 January 2027** absolute deadline remain; reassess before hosted CI approval.
+
+Acceptance does not establish an independently fetched engine checksum, inspection
+of the exact success image's layers (the diagnostic was separate), or unmodified
+source for negative controls. Daemon-outage and externally forced host-termination
+behavior were not exercised. Container isolation is not an absolute security
+boundary. Hosted CI is neither implemented nor verified. Next is **Checkpoint
+1B.3 — GitHub Actions implementation**, followed by 1B.4 hosted verification and
+1B.5 overall CI foundation acceptance; Checkpoint 2 and database work remain gated.
 
 ## Checkpoint 1B — Planned CI foundation
 
 GitHub Actions on GitHub-hosted Linux is selected; Ubuntu WSL remains the local
 development environment. This checkpoint precedes Checkpoint 2. Stage A/B
 prerequisites are implemented and integrated; the CI workflow itself remains
-planned. Approval of the remaining dependency-security disposition and
-formal Docker Stage C acceptance remain outstanding before hosted CI work at
-Checkpoint 1B.3. Verify remaining runner/runtime compatibility, usage allowances
-and fresh hosted generation rather than assuming local evidence proves them.
+planned. [Checkpoint 1B.2 is closed](#formal-docker-acceptance-and-closure--checkpoint-1b2c3);
+Checkpoint 1B.3 implements GitHub Actions, 1B.4 verifies hosted execution, and 1B.5
+accepts the overall CI foundation. Verify remaining runner/runtime compatibility,
+usage allowances and fresh hosted generation rather than assuming local evidence
+proves them.
 No workflow exists and no hosted verification has occurred.
 
 Plan push and pull request runs using the committed lockfile and `npm ci`.
@@ -417,7 +525,7 @@ The [Prisma config](../apps/registry-api/prisma.config.ts) immediately calls
 root development `.env`. Setting `DATABASE_URL` cannot redirect that helper.
 This behavior remains unchanged for the existing development commands.
 
-**Checkpoint 1B.2A — implemented and preliminarily execution-verified:**
+**Checkpoint 1B.2A — implemented and formally execution-verified:**
 [prisma.generate.config.ts](../apps/registry-api/prisma.generate.config.ts) provides
 an independent schema-only configuration. The registry script invokes the installed
 CLI as `prisma generate --config prisma.generate.config.ts --generator client --require-models`.
@@ -658,20 +766,21 @@ owned resources requiring label-based manual inspection. No broad prune operatio
 is used. Base layers and shared build cache are deliberately not pruned. Container
 isolation shares the host kernel and is not an absolute security boundary.
 
-**Acceptance boundary:** Static/focused implementation checks and a preliminary
-smoke run belong to this checkpoint. Formal Stage C must independently verify the
-reviewed implementation from its controlled context, repeat fresh builds/runs,
-inspect current evidence and security settings, and exercise actual failure,
-cancellation, missing-report and cleanup paths. Mocked helper tests are not Docker
-execution evidence. Hosted CI remains Checkpoint 1B.3; overall CI foundation and
-M1 acceptance remain pending.
+**Acceptance boundary:** [Formal Stage C](#formal-docker-acceptance-and-closure--checkpoint-1b2c3)
+verified the committed revision from its controlled context, fresh build/runtime,
+current evidence/security settings and actual failure, cancellation, missing-report
+and cleanup paths. Historical smoke snapshots and mocked tests remain separate
+evidence. GitHub Actions implementation (1B.3), hosted verification (1B.4), overall
+CI foundation acceptance (1B.5) and M1 acceptance remain pending.
 
 ### Historical Stage B execution and correction evidence
 
 The records below describe their specific implementation snapshots, not formal
 acceptance of the final integrated source. Failures remain failures and not-run
 stages remain not run. The [current acceptance boundary](#disposable-docker-verification--checkpoint-1b2b)
-and outstanding requirements above remain in force after PR #1 integration.
+preserves the required safeguards; subsequent formal closure is recorded separately
+above. Pending requirements in these historical narratives describe their checkpoint
+at the time, not the current Stage C status.
 
 #### Initial implementation and smoke attempts
 
