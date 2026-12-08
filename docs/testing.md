@@ -8,7 +8,7 @@ task planning, independent review, and authorized Git integration.
 
 ## Current implementation and acceptance status
 
-The integrated development baseline is `staging` at `a4673fe`, the merge of PR #1.
+Stage B was integrated into `staging` at `a4673fe`, the merge of PR #1.
 Stage A credential-free generation is committed in `dd46038`; Stage B isolated
 verification infrastructure, native npm policy, tooling regressions, and the
 empty-suite execution guard are committed in `614e711`. Implementation and
@@ -20,16 +20,16 @@ independent review are complete for Stage B; formal acceptance is separate.
 | Stage A / 1B.2A | Generation-only config implemented and preliminarily verified using existing installed dependencies, without development credentials. |
 | Stage B / 1B.2B | Verification image/helpers, strict lifecycle approvals and permanent regressions integrated. Latest recorded results: **74 tooling tests**, **22 registry offline tests**, and both compiler checks passed. |
 | Final Stage B review | Empty-suite P2 closed using retained execution evidence, matching source hashes and preservation checks. Fresh subprocess probes were blocked by EPERM; they were not successful independent reruns. |
-| Dependency security | Assessment and approved remediation where necessary remain outstanding. Earlier audits reported three high findings; later unchanged-lockfile evidence reported three high and one critical. No fresh audit, fix or exception is claimed here. |
+| Dependency security | [Checkpoint 1B.2C.2](#targeted-dependency-security-remediation--checkpoint-1b2c2) updates cross-spawn and mitigates separately resolved Effect. Fresh full/production audits report zero findings; bundled Effect remains affected, its proposed risk disposition is unapproved, and the overall security gate remains open. |
 | Formal Docker Stage C | Exact final-source acceptance, fresh runs and actual failure/cancellation/evidence/cleanup checks remain outstanding. Earlier smoke snapshots are preliminary evidence only. |
 | Checkpoint 1B.3 / hosted CI | No GitHub Actions workflow or hosted verification yet; overall CI foundation acceptance remains pending. |
 | Checkpoint 2 and Phase B/C | Zod test-target guards, isolated PostgreSQL migration execution and integrity/privilege tests remain pending. |
 
 Commands and safeguards below describe current implementation or explicitly
 planned work. Sections labeled historical retain source/checkpoint-specific
-results, failures and limitations; no implementation tests, audits, Docker or
-database operations ran during this documentation update. Generated reports are
-ignored local artifacts, not fresh-checkout or hosted evidence by themselves.
+results, failures and limitations. The Checkpoint 1B.2C.2 record below identifies
+its new execution evidence separately. Generated reports are local artifacts,
+not hosted or formal Docker acceptance evidence by themselves.
 
 ## Dependencies and configuration
 
@@ -287,16 +287,110 @@ injection still need verification in M2; Checkpoint 1 adds no alternative
 transformer. No PostgreSQL integrity claim follows from its infrastructure suite.
 
 The later [dependency-security evidence](#dependency-security-evidence) records
-three high and one critical finding against unchanged dependencies. Assess
-reachability, impact and approved remediation where necessary separately; do not
-treat lifecycle approval, functional tests or integration as vulnerability clearance.
+three high and one critical finding against the then-unchanged dependencies.
+The following remediation record supersedes those resolved-package counts;
+lifecycle approval, functional tests and a clean audit do not establish clearance
+of affected bundled code.
+
+## Targeted dependency-security remediation — Checkpoint 1B.2C.2
+
+On 2026-12-08, from `d9e899b` on `fix/dependency-security`, npm generated exactly
+two changed lock entries: cross-spawn `7.0.6` to `7.1.2` and Effect `3.20.0` to
+`3.22.6`, including their registry URLs/integrities. Direct versions, parent
+requirements, peer dependencies, `.npmrc`, and exact lifecycle approvals are
+unchanged. No unrelated resolution moved. Cross-spawn uses the existing
+`foreground-child@3.3.1` range `^7.0.6`, without a direct dependency or override.
+Version `7.1.2` covers
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m),
+[GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh), and
+[GHSA-w3gc-668g-rf8f](https://github.com/moxystudio/node-cross-spawn/security/advisories/GHSA-w3gc-668g-rf8f),
+plus the [subsequent 7.x compatibility fix](https://github.com/moxystudio/node-cross-spawn/releases/tag/v7.1.2).
+
+Root `package.json` scopes the Effect override to `@prisma/config@7.10.1` and
+pins `effect` to `3.22.6`. This intentionally supersedes the parent's exact
+`3.20.0` pin to mitigate
+[GHSA-7589-6fvf-x4pw / CVE-2026-121707](https://github.com/advisories/GHSA-7589-6fvf-x4pw).
+Fresh official metadata still identifies `7.10.1` as the latest stable Prisma 7
+release; [upstream issue #31125](https://github.com/prisma/orm/issues/31125) remains
+open. Remove the override once a supported stable parent supplies patched Effect
+natively and the replacement passes the same verification. Reassess it on Prisma
+upgrades. An initial `npm install --package-lock-only` retained old Effect;
+targeted `npm update effect --package-lock-only` produced the required resolution.
+
+**Current execution evidence:** `npm audit --json` and
+`npm audit --omit=dev --json` both returned exit `0`, zero findings, against the
+unchanged `https://registry.npmjs.org/`. `npm ls ... --all --json` and both
+`npm explain ... --json` checks returned `0`: one resolved Effect `3.22.6`
+(explicitly overridden) and one cross-spawn `7.1.2`, through the original paths.
+The production Prisma Client optional-peer path to Prisma still exists.
+
+A Git-derived temporary snapshot excluded development `.env`, host dependencies,
+generated clients and old reports. With Node `24.21.0` / npm `11.19.0`, separate
+empty user/global npm configs and an isolated home/cache,
+`npm ci --include=dev --include=optional --foreground-scripts` installed 290
+packages from the candidate lockfile (exit `0`, 78.99 seconds). The unchanged
+strict policy permitted only Prisma's preinstall and engines' postinstall;
+updated-package metadata declares no preinstall/install/postinstall hooks.
+Existing engine checks verified package `7.10.1`, executable mode `0755`,
+`debian-openssl-3.0.x`, revision
+`d1b3f377ca835d73fd50954a5e22128b9ebdd6b8`, and installed/cache SHA-256
+`7116e00278a793ee13db6f0a732c1aaec10f795a37bc02e3a7df3b06b2f1311f`.
+Checksum evidence came from Prisma's checked-download cache, not an independently
+fetched checksum response. No client existed after installation.
+
+Docker was unavailable inside and outside the restricted execution context.
+Compatibility checks instead ran as UID 1000 in an isolated Linux network
+namespace (`unshare --user --map-current-user --net`), with no network interfaces
+or routes and no database credentials. The unchanged generation command loaded
+`prisma.generate.config.ts`, generated all nine model exports with the embedded
+source schema, and both compiler commands passed. The offline suite passed
+**22/22**, two files, no failures/skips/TODOs. Independent discovery, timestamps,
+counts and raw report integrity were checked. The temporary report adapter first
+failed on snapshot paths; explicit containment-checked mapping to the validator's
+`/workspace` prefix resolved that adapter error without changing the helper or raw
+JSON. The checkout then synchronized only the two installed packages from that
+cache. Its `npm run test:tooling` passed **57 unit + 17 integration = 74** results,
+zero failures/cancellations/skips/TODOs, in 88.98 seconds. This is compatibility
+evidence, not Docker execution or formal Stage C acceptance.
+The unchanged Docker host helper rejects uncommitted lockfile overlays; its
+allowlist was not expanded for this task. Formal Docker verification must use the
+reviewed committed/integrated lockfile as its Git baseline.
+
+Evidence is retained outside Git at `/tmp/legal-registry-remediation-dkystt_9/`:
+audit/execution JSON, dependency paths, install/test logs, `clean-verification.json`,
+the initial adapter failure, unchanged raw `offline.json`, report validation and
+`bundled-effect-after.json`. Temporary directories are not durable fresh-checkout
+evidence; retain required records before removing them.
+
+**Bundled Effect: developer-approved restricted temporary risk acceptance.**
+The project developer explicitly approved this disposition on 8 December 2026.
+This dated decision supersedes earlier pending-approval wording in this guide;
+it does not establish formal Docker acceptance or hosted CI approval.
+Prisma's CLI artifact
+`node_modules/prisma/build/cli.js` remains byte-identical to the assessed bundle
+(SHA-256 `4ab8a95f0072dfa7c3db869a5ff8f775499f22c346a4556991c0ae28eb1220fd`).
+It still contains Effect `3.20.0` and the affected TemplateLiteral decoding path.
+The override changes the separately resolved package only; npm's zero findings
+do not clear this bundled vulnerability. No exploit was executed, and complete
+reachability through this project's CLI usage has not been established.
+
+| Approved restricted temporary disposition | Required boundary or revisit condition |
+| --- | --- |
+| Affected component | GHSA-7589-6fvf-x4pw in Effect `3.20.0` bundled into Prisma CLI `7.10.1`. |
+| Current exposure | Developer-controlled configuration/schema and tooling; no project-owned affected TemplateLiteral validation or demonstrated external input path. Uncertain bundled reachability remains. |
+| Restrictions | Limit usage to reviewed development/verification operations; do not expose affected tooling or validators to registry users, agent users or untrusted inputs. Preserve credential isolation, strict lifecycle approvals and network-disabled verification. This acceptance does not authorize production deployment or suppression of future audit findings. |
+| Review date | 2027-01-07, or before formal Stage C/hosted CI approval, whichever is earlier. |
+| Upstream trigger | Reassess immediately when a supported stable upstream fix becomes available; inspect the replacement artifact and rerun generation, compilers, tests, engine checks and audits. |
+| Immediate reassessment | New reachability evidence/advisory, externally controlled input, exposed tooling/service, platform changes, or Prisma/Effect upgrades. |
+| Override removal | Remove the scoped Effect override when a supported parent supplies patched Effect natively and compatibility verification passes. |
+| Approval and gate | Decision owner: project developer. Explicit approval date: 8 December 2026. Only the restricted bundled-Effect residual risk is temporarily accepted; the bundled vulnerability is not fixed. Formal committed/integrated Docker Stage C acceptance and hosted CI remain outstanding. |
 
 ## Checkpoint 1B — Planned CI foundation
 
 GitHub Actions on GitHub-hosted Linux is selected; Ubuntu WSL remains the local
 development environment. This checkpoint precedes Checkpoint 2. Stage A/B
 prerequisites are implemented and integrated; the CI workflow itself remains
-planned. Dependency-security assessment/approved remediation where necessary and
+planned. Approval of the remaining dependency-security disposition and
 formal Docker Stage C acceptance remain outstanding before hosted CI work at
 Checkpoint 1B.3. Verify remaining runner/runtime compatibility, usage allowances
 and fresh hosted generation rather than assuming local evidence proves them.

@@ -29,5 +29,10 @@
     "prisma@7.10.1": true,
     "@prisma/engines@7.10.1": true,
     "fsevents@2.3.3": false
+  },
+  "overrides": {
+    "@prisma/config@7.10.1": {
+      "effect": "3.22.6"
+    }
   }
 }
