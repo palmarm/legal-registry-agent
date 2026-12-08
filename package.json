@@ -16,7 +16,10 @@
     "db:config": "docker compose config --quiet",
     "db:up": "docker compose up -d --wait db",
     "db:status": "docker compose ps db",
-    "db:down": "docker compose down"
+    "db:down": "docker compose down",
+    "test:tooling:unit": "node scripts/test/run.mjs scripts/test/unit/verify-container.test.mjs scripts/test/unit/verify-docker.test.mjs",
+    "test:tooling:integration": "node scripts/test/run.mjs scripts/test/integration/process-lifecycle.test.mjs scripts/test/integration/npm-policy.test.mjs",
+    "test:tooling": "npm run test:tooling:unit && npm run test:tooling:integration"
   },
   "devDependencies": {
     "@types/node": "24.19.2",
@@ -24,6 +27,7 @@
   },
   "allowScripts": {
     "prisma@7.10.1": true,
-    "@prisma/engines@7.10.1": true
+    "@prisma/engines@7.10.1": true,
+    "fsevents@2.3.3": false
   }
 }

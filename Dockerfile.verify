@@ -1,0 +1,28 @@
+# Official node:24.21.0-bookworm Linux amd64 manifest (not the multi-platform index).
+FROM node:24.21.0-bookworm@sha256:9af606de2e947cfb3f276633b7c5130c4cd22365aa10f5a647b7675d5cfce0c0 AS dependencies
+WORKDIR /workspace
+ENV npm_config_update_notifier=false \
+    npm_config_foreground_scripts=true
+RUN test "$(node --version)" = "v24.21.0" \
+    && test "$(npm --version)" = "11.19.0" \
+    && mkdir -p /evidence \
+    && chown node:node /workspace /evidence \
+    && rm -rf /root/.npm
+ENV HOME=/home/node
+COPY --chown=node:node package.json package-lock.json ./
+COPY --chown=node:node apps/registry-api/package.json ./apps/registry-api/package.json
+COPY --chown=node:node apps/mcp-server/package.json ./apps/mcp-server/package.json
+COPY --chown=node:node .npmrc .nvmrc verification-source.json ./
+COPY --chown=node:node scripts/verify-container.mjs ./scripts/
+USER node:node
+RUN node scripts/verify-container.mjs --workspaces \
+    && npm ci --include=dev --include=optional \
+    && node scripts/verify-container.mjs --assets \
+    && rm -rf /home/node/.npm \
+    && test ! -e /home/node/.npm
+
+FROM dependencies AS verification
+COPY --chown=node:node . .
+ENV CHECKPOINT_DISABLE=1 \
+    PRISMA_HIDE_UPDATE_MESSAGE=1
+ENTRYPOINT ["node", "scripts/verify-container.mjs"]
