@@ -1,4 +1,4 @@
-# Registry testing infrastructure
+# Testing and verification
 
 This document records the completed M1 Phase A Checkpoint 1 infrastructure and
 the planned CI and database-safety extensions. Checkpoint 1 is committed in
@@ -86,6 +86,126 @@ execution entry point for later phases. With no database tests present, it must
 fail rather than report a passing suite. It has no database lifecycle behavior
 at this checkpoint. Do not add a placeholder test to make it green.
 
+## Tooling regression tests
+
+Registry application/infrastructure tests remain in Vitest. Root JavaScript helper
+regressions use Node's built-in test runner and `node:assert/strict`, with no new
+dependencies. They run independently and do not change the 22 registry tests or
+the Docker runtime's verification sequence.
+
+```bash
+npm run test:tooling:unit
+npm run test:tooling:integration
+npm run test:tooling
+```
+
+Both commands list their required files explicitly and use the shared
+[execution guard](../scripts/test/run.mjs). It checks every file's syntax/existence
+before starting a single native, process-isolated run, then passes structured
+execution events through Node's TAP reporter. Files execute serially, with the
+existing 120-second test deadline.
+
+Each required entry must supply exactly one successful per-file summary and at
+least one matching completed, passing test without a skip/TODO directive. The
+summary's passed count must match those test events; a successful final summary
+is also required. Node's synthetic file wrappers lack `entryFile` and cannot
+satisfy this rule. Empty files, code-only files, empty suites and skipped/TODO-only
+entries fail even when other entries pass. Imported and nested tests count against
+their entry file; suite containers do not count as tests. This uses the documented
+[Node 24.21.0 execution events](https://nodejs.org/download/release/v24.21.0/docs/api/test.html#class-testsstream),
+not source-text searches or TAP parsing.
+
+The aggregate retains `&&`: unit failure stops it, and integration failure also
+returns nonzero. Isolated positive/negative controls exercise the actual scripts
+and guard, including the four-empty-file reproduction, missing/invalid files,
+failed/cancelled/incomplete execution, imported/nested tests and count growth.
+This proves nonempty execution per required file, not preservation of every
+intended assertion or historical test case. Existing compiler commands check
+registry TypeScript; root JavaScript is verified through syntax and execution.
+
+| Permanent coverage | Location and responsibility |
+| --- | --- |
+| Workspace and report integrity | [Container helper tests](../scripts/test/unit/verify-container.test.mjs): independent snapshot/discovery inventories, valid growth, missing/altered/duplicate inputs, malformed/stale/contradictory/failing reports. File-level inventory does not independently prove every individual test case was discovered. |
+| Source, logging and host lifecycle | [Host helper tests](../scripts/test/unit/verify-docker.test.mjs): component/sibling containment before copying, asynchronous log completion/errors, command errors, mocked evidence/ownership/cleanup failures, cancellation/timeout and exit preservation. Mocked Docker does not contact a daemon. |
+| Real Linux process groups | [Process integration](../scripts/test/integration/process-lifecycle.test.mjs): silent SIGTERM-ignoring descendants, timeout/cancellation/logging variants, graceful exit, held pipes, hard-drain/unref and immediate success. |
+| Native npm policy | [npm integration](../scripts/test/integration/npm-policy.test.mjs): unreviewed/version-mismatch rejection, approved hooks, denial precedence, protected overrides and a valid control. |
+
+Use the pinned Node **24.21.0** and npm **11.19.0** on Linux/Ubuntu WSL, with Git
+and `tar` for controlled snapshots/packages. Process integration additionally
+requires **Python 3**, its standard-library `ctypes`, Linux `/proc`, and
+`PR_SET_CHILD_SUBREAPER`. Python was already available in the development environment;
+this facility is explicit rather than an npm dependency or a silent skip. It is
+process-local, requires no root privileges, and must be checked in a future CI
+runner. Other platforms are unsupported for these process tests.
+
+Fixtures live in uniquely owned OS temporary directories and use sanitized child
+environments and separate empty npm user/global files. Real development `.env`,
+host caches, PostgreSQL and the Docker daemon are not used. The npm fixture creates
+one harmless tarball, seeds an empty cache with `npm cache add --offline`, then
+uses `npm ci --offline` and a synthetic lockfile/integrity hash. Only fictional
+marker-writing hooks execute; no real Prisma hook, application installation or
+public registry download is involved. Offline npm flags do not constitute general
+OS network confinement.
+
+Process readiness uses IPC and explicit output markers. The Node helper still
+uses production defaults; only fixtures shorten operation/grace/drain deadlines.
+Independent `/proc` observations distinguish live processes from zombies. A separate
+Python supervisor reaps orphan fixtures and can kill only its own adopted children
+if the implementation fails. Mocked host fixtures also retain an independent
+PID/start/group check for emergency termination. Temporary resources are removed
+on success and failure; externally forced supervisor/host termination remains a
+limitation. Escaped descendants and daemon-managed Docker work remain outside the
+helper's ownership guarantees. Numeric group-ID reuse remains a residual risk.
+
+The controlled Docker snapshot explicitly includes these tests/fixtures and hashes
+them, including while uncommitted. No ignored reports/caches are included. The
+Docker runtime continues to run registry verification only: host process/npm
+regressions are not automatically executed in the image. Minimal host testability
+options select a fixture project, mock Docker executable and short deadlines;
+normal CLI defaults and safeguards are unchanged.
+
+Verification on 2026-12-08 used Node 24.21.0, npm 11.19.0 and Python 3.14.4
+outside the restricted sandbox on Linux/WSL. With the execution guard, the final
+aggregate passed **74 / 0 failed / 0 cancelled / 0 skipped**: 57 unit and 17
+integration tests. Node totals include parent tests and nested cases, exclude
+suite containers, and are not fixed discovery requirements.
+
+| Measured execution | Tests passed | Wall time |
+| --- | ---: | ---: |
+| Unit command | 57 | 61.66 s |
+| Integration command | 17 | 20.82 s |
+| Aggregate command | 74 | 82.76 s |
+
+All 17 isolated execution controls passed, including the exact four-empty-file
+case: both standalone commands and the aggregate changed from exit `0` before
+the guard to exit `1` afterward. Passing file wrappers remain visible in native
+TAP output but do not establish successful required execution. Both compiler
+checks and the unchanged 22-test registry suite also passed.
+
+These are observed runs, not CI estimates or performance guarantees. Logs, native
+event probes, before/after exit statuses and measurement summaries are retained
+under ignored `apps/registry-api/.vitest/tooling/178021b2-7147-4314-8fa0-7bc391fd3bf8/`.
+The earlier 60-pass aggregate remains historical evidence at
+`1643e384-582d-49fb-843c-eff22196e35e`; it did not test empty required entries.
+
+The first unit run had 40 passes and two reported failures (the missing-file case
+and its parent), exposing the runner's partial missing-file behavior. Required-file
+checks corrected that result; final execution passed. A controlled temporary
+mutation removed only the termination-completion settlement guard: the permanent
+process fixture rejected the old defect, and its independent supervisor killed and
+reaped the surviving descendant. Actual helper source was unchanged by that probe.
+Mutation evidence is retained under run `279248c0-82a3-432f-9c52-64375775adc4`.
+Neither test execution nor these mocked host cases establish actual Docker layer,
+engine acquisition or daemon-failure behavior; those remain Docker acceptance work.
+
+Run units while changing helpers; run both tooling suites before submitting tooling,
+policy or toolchain changes. Future CI should run both suites on push/PR changes to
+those inputs, alongside registry verification, once its Linux prerequisites are
+verified. Keep application-only iteration on the existing registry commands.
+Formal Stage C still needs fresh controlled-context Docker runs of the exact final
+snapshot and actual security, evidence, failure, cancellation and cleanup checks.
+No Docker acceptance or hosted CI success follows from these regressions.
+
 ## What the infrastructure tests establish
 
 [infrastructure.test.ts](../apps/registry-api/test/offline/infrastructure.test.ts)
@@ -119,11 +239,13 @@ remove output assertions to accommodate such restrictions.
 
 ## Dependency review and remaining verification
 
-Installation used `--ignore-scripts` while dependency scripts were reviewed.
-No new installed package required lifecycle execution on this Linux environment,
-and the existing root Prisma script allowlist remains unchanged. The lockfile
-also includes optional macOS `fsevents`, whose lifecycle script was not executed
-or approved here. Other operating systems remain unverified.
+Checkpoint 1 used `--ignore-scripts` while dependency scripts were reviewed; its
+checks reused existing Prisma assets rather than proving fresh engine acquisition.
+That historical installation procedure is superseded by the approved native
+policy in the [setup guide](development-setup.md#prerequisites-and-dependencies).
+The lockfile flags optional macOS `fsevents` for install scripts, but later
+checksum-verified tarball inspection found neither an install hook nor
+`binding.gyp`. Other operating systems remain unverified.
 
 Before/after npm audits must distinguish existing findings from new ones. Do
 not perform automatic fixes or unrelated upgrades as part of test installation.
@@ -214,14 +336,413 @@ the newly written JSON report. Existing tests and assertions were preserved. No
 permanent test was added: the isolated real-generation check supplies focused
 verification, and the next Docker stage will automate the generation command.
 
-**Still unverified:** Fresh installation from the lockfile, engine preparation from
+**Unverified at completion of Checkpoint 1B.2A:** Fresh installation from the
+lockfile, engine preparation from
 that installation, generation/type checks/tests in a disposable container, and
 hosted GitHub Actions execution. Networking was not disabled in this preliminary
-check. Checkpoint 1B.2B will implement the approved multi-stage verification
-Dockerfile, separating dependency/required asset acquisition from network-disabled
-generation and verification. No Dockerfile, ignore file, container, or workflow is
-created by Checkpoint 1B.2A. Keep roadmap acceptance items unchecked until their
-complete requirements execute successfully.
+check. The following Checkpoint 1B.2B section records the subsequent Docker
+implementation and its own evidence. No Dockerfile, ignore file, container, or
+workflow was created by Checkpoint 1B.2A. Keep roadmap acceptance items unchecked
+until their complete requirements execute successfully.
+
+### Disposable Docker verification — Checkpoint 1B.2B
+
+The [verification Dockerfile](../Dockerfile.verify), conventional
+[.dockerignore](../.dockerignore), [host helper](../scripts/verify-docker.mjs), and
+[runtime helper](../scripts/verify-container.mjs) implement the verification
+environment. This is separate from the development database Compose service and
+from any future application deployment image. No GitHub Actions workflow is added.
+
+**Base image selection:** The official `node:24.21.0-bookworm` tag was resolved
+with `docker buildx imagetools inspect`. Its multi-platform OCI index is
+`sha256:3d27e5c11e5786e309ec3e03f93ae536eb36e6e5eb3714d5eb3300a36157add0`.
+The Dockerfile pins the Linux amd64 image manifest:
+`sha256:9af606de2e947cfb3f276633b7c5130c4cd22365aa10f5a647b7675d5cfce0c0`.
+These are different objects; this verification image intentionally targets x64.
+Registry annotations identify the [official source revision](https://github.com/nodejs/docker-node/blob/93a7bafc324a85ac1ee461604cff87cffacb6d7a/24/bookworm/Dockerfile).
+
+A disposable non-root base-image probe, with networking disabled and no mounts,
+confirmed Node `24.21.0`, bundled npm `11.19.0`, UID `1000`, and the presence of
+Debian's `libc6`, `libssl3`, `libstdc++6`, and `zlib1g`. No npm replacement or
+system-package installation is needed; the build fails if exact versions differ.
+This establishes provenance and observed compatibility, not an image vulnerability
+assessment or an absolute supply-chain guarantee.
+
+**Build responsibilities:** The `dependencies` stage copies the root lockfile,
+root/workspace manifests, `.nvmrc`, the reviewed root `.npmrc`, and the runtime
+helper and the source manifest. As the existing `node` user it runs the helper's
+`--workspaces` gate (including the effective-policy check), then
+exactly `npm ci --include=dev --include=optional`. Native strict approval permits
+only reviewed dependency versions. Foreground lifecycle logging records hook
+output; it does not relax approval. No host dependencies, broad script enablement,
+manual lifecycle execution, or build-time client generation is used.
+
+The helper's `--assets` check verifies the installed engine and package versions
+against the unchanged lockfile, Linux x64/glibc/OpenSSL 3 compatibility, a nonempty
+ELF executable, executable permissions, and its reported locked revision. It
+compares installed/cache binary hashes with the checksum retained by Prisma's
+checked download and requires the compressed checksum evidence too. No checksum
+or engine-revision override is accepted. These are Prisma-provided checked-download
+records, not an independently acquired checksum response. No repeated network
+request is needed. A hook's successful exit alone is insufficient because its
+downloader can suppress errors. The cache layout check is tied to the locked
+Prisma version and must be reassessed on upgrades.
+
+Build evidence is saved as `verification-assets.json`. Installation, engine checks,
+and removal of `/home/node/.npm` occur in one `RUN` layer, so the populated npm
+cache is not exported in an earlier dependency layer and merely hidden later.
+The Prisma checked-download cache under `/home/node/.cache/prisma` is retained.
+The final stage preserves dependencies/evidence and adds reviewed source. Runtime rechecks effective policy and engine identity,
+compares the lockfile hash, and links the build evidence to `run.json` by SHA-256.
+All work/evidence directories remain writable by UID/GID `1000:1000`.
+
+**Controlled context:** The host helper reads exact baseline revision blobs from
+Git and overlays only the Dockerfile, ignore file, two verification helpers,
+root manifest/policy, README, these two operational documents, and the explicitly
+listed root tooling tests/fixtures. It rejects
+other tracked modifications. Unrelated
+untracked and ignored files are never copied. Source hashes and the baseline/overlay
+inventory are retained in `source-manifest.json`; a matching manifest travels in
+the image and is checked before generation. The ignore file additionally excludes
+Git metadata, environment/secrets, host dependencies, generated clients, reports,
+outputs and caches, while retaining root `.env.example`, documentation and fixtures.
+The allowlist is deliberately scoped: review it when another implementation step
+requires new uncommitted inputs. Before the first commit, `.npmrc` is an explicit
+authorized untracked input; it is not obtained from a blanket untracked-file copy.
+Its exact content must be `strict-allow-scripts=true` followed by a newline. The
+host helper rejects other content without printing it. The ignore file makes a
+root-only exception for that policy while other `.npmrc` files remain excluded.
+Source hashes cover `.npmrc` and `package.json`. Commit the reviewed non-secret
+policy with the implementation; host npm configuration/tokens remain excluded.
+No live repository directory is mounted. Before reading each overlay, the host
+rejects symlinks and unexpected types at every component below the canonical
+repository root. Canonical containment uses path components rather than a string
+prefix, so a sibling with a similar name is outside the root. These checks are
+not atomic against a concurrent malicious writer between validation and reading;
+keep reviewed inputs unchanged during snapshot preparation.
+
+The complete snapshot establishes workspace inventory before the dependency stage
+exists. `npm pkg get name --workspaces --json` resolves names with separate empty
+temporary user/global configuration files. The helper checks unique names and
+explicit declared paths against hashed snapshot manifests. The source manifest
+carries that inventory; the pre-install gate checks root/lock/workspace bytes and
+npm resolution again in the dependency stage. Missing, altered, duplicate, or
+unexpected inputs fail before `npm ci`. Current literal workspace paths are
+supported; glob/ambiguous declarations fail closed pending review. A new workspace
+requires an explicit Dockerfile manifest copy as well as its reviewed declaration;
+otherwise the install gate fails. No custom workspace glob resolver is used.
+
+Run the preliminary build/runtime verification from the repository root:
+
+```bash
+node scripts/verify-docker.mjs
+```
+
+The helper's initial acceptance build uses `docker build --pull --no-cache
+--platform linux/amd64` with an explicit temporary Dockerfile and context. This
+prevents dependency-layer reuse; downloaded base layers and Docker's build cache
+may still remain in the daemon. Host Docker configuration is isolated in a temporary
+directory; only the Buildx executable can be linked for plugin discovery. No host
+registry credentials, npm configuration, proxy configuration, home content, or
+database settings are forwarded to the build or runtime.
+
+**Runtime:** A UUID identifies the owned image tag/container and evidence. Creation
+uses `--network none --user 1000:1000 --cap-drop ALL
+--security-opt no-new-privileges:true --init --pids-limit 256`, with no privileged
+mode, ports, mounts, host network, socket, or database volume. Only non-secret run
+identity/source hash variables are supplied. The host verifies actual container
+settings before starting it. Runtime preflight checks identity/toolchain, loopback-only
+interfaces, source hashes, and absence of development settings, old generated
+output, and reports. It then runs the existing generation, application type-check,
+test type-check, and offline test scripts in that order.
+
+After generation, the runtime checks fresh entry points, model exports/files
+derived from the schema, and the embedded schema without importing/instantiating
+a database client. After type checks and before tests, it runs the installed
+`vitest list --config vitest.config.ts --filesOnly --json` in the registry workspace.
+This uses the same config and scope as `test:offline`; a changed script or named
+Vitest project requires review rather than silently mismatching discovery. The
+nonempty unique file inventory and discovery time are saved in `run.json`,
+independently of test results. Discovery does not evaluate test modules.
+
+The report must contain exactly those normalized suite-file paths, with no missing,
+unexpected, or duplicate files. It validates file statuses, assertion statuses/counts,
+nonnegative aggregate totals, suite-total partitions, freshness, and failure
+consistency. Vitest 5.1.2 counts file tasks and nested `describe` tasks in suite
+totals: the two current files produce four suites, not two. Assertion ancestry
+provides a lower bound, not an exact reconstruction of empty or duplicate-named
+`describe` blocks. Suite aggregate partitions must still agree, and a failed file
+cannot be hidden by aggregate success. Valid failing reports remain failure evidence.
+
+The current acceptance baseline is 22 tests in two files; genuine additions are
+accepted through discovery without fixed maximum counts. This is file-level
+completeness, not independent test-case collection: a report that consistently
+omits cases within a present file may escape detection. Case-level discovery would
+require collecting/evaluating modules a second time and additional identity handling
+for parameterized/duplicate names. Reassess that cost if stronger case completeness
+is required. Empty execution, skips/todos, malformed/stale reports, failed suites
+or assertions, and nonzero commands cannot produce successful verification.
+
+**Evidence and cleanup:** Every reached step updates `/evidence/run.json`; later
+steps remain `not_run` after an earlier failure. The host captures the stopped
+container's actual exit code, copies available build/runtime metadata and the current
+offline JSON, checks run/source identity, timestamps and asset/report SHA-256, and
+reuses the same report validator. Valid failed reports are retained as failures;
+missing required evidence also fails. Logs and extracted evidence are stored only
+under ignored `apps/registry-api/.vitest/docker/<run-id>/`. No substitute passing
+report is generated. Errors are stage descriptions, not configuration dumps.
+
+Cleanup checks run labels before removing the owned container and unique image
+tag, and removes the owned temporary context/configuration. Failures remain nonzero
+and cleanup errors do not replace an earlier nonzero verification result. Build and
+runtime logs use Node's `finished` stream monitoring: open/write/finalization errors
+fail the operation, terminate it if active, and reach cleanup. Successful child
+exit alone is insufficient until required logging finishes. Primary failure kind
+and secondary operation errors are retained without dumping configuration.
+
+Each Linux/WSL CLI command owns a detached process group. Timeout, cancellation,
+logging, or process errors request SIGTERM, allow five seconds, then SIGKILL that
+owned group. Once termination begins, settlement additionally waits for group
+escalation: direct-child exit and completed logs do not prove that a silent
+same-group descendant has stopped. The grace timer survives that ordinary
+completion and sends SIGKILL to the group created by the helper's detached spawn,
+even when its direct child is absent. Only that spawn's positive PID identifies
+the signal target; no caller-supplied group or unrelated process tree is targeted.
+An already absent group is harmless. Failure paths retain the full grace period,
+including when all members exit gracefully; normal successful commands do not wait
+for termination timers. After escalation, completed child/log handling can settle
+immediately; otherwise a further two-second bound destroys held pipes/log streams
+and settles the operation. Process exit with unfinished streams also has a
+two-second completion deadline before termination begins; waiting solely for group
+escalation does not create a spurious stream-completion failure. Normal build/runtime deadlines remain 15/10
+minutes. Cancellation is exit 130; timeout is 124; command failure retains its
+nonzero code. Evidence/setup and logging failures are identified separately.
+Cleanup commands use independent 30-second deadlines, two seconds of graceful
+termination, and one second of final drainage. Container/image cleanup are attempted
+independently, with ownership checks, even if one fails. Killing a CLI process is
+not proof that daemon-managed builds/containers stopped: explicit owned-resource
+cleanup remains necessary. A daemon build can finish after a failed cleanup check
+and create a late image; inspect run labels manually when daemon state is uncertain. SIGINT/SIGTERM reach this path; hard kills, daemon
+outages, escaped subprocess groups, or host crashes can leave
+owned resources requiring label-based manual inspection. No broad prune operation
+is used. Base layers and shared build cache are deliberately not pruned. Container
+isolation shares the host kernel and is not an absolute security boundary.
+
+**Acceptance boundary:** Static/focused implementation checks and a preliminary
+smoke run belong to this checkpoint. Formal Stage C must independently verify the
+reviewed implementation from its controlled context, repeat fresh builds/runs,
+inspect current evidence and security settings, and exercise actual failure,
+cancellation, missing-report and cleanup paths. Mocked helper tests are not Docker
+execution evidence. Hosted CI remains Checkpoint 1B.3; roadmap completion remains
+unchanged.
+
+**Focused implementation evidence:** Both helper syntax checks and existing local
+type checks passed. Eight synthetic report checks covered the 22-case baseline,
+growth beyond that count, failed assertions, stale/incomplete/inconsistent reports,
+skipped cases, and malformed input. Seven mocked Docker CLI lifecycle scenarios
+covered success, failed-test evidence retention, generation failure with tests not
+run, missing/malformed reports, cleanup failure, and build failure with later work
+explicitly not run. Mock artifacts were removed;
+these checks did not call a Docker daemon or replace the existing 22 tests.
+
+The first real smoke attempt (`f3a48cb0-2e82-487e-b2e0-2f92710fce41`) installed
+dependencies successfully but was interrupted during image export after a
+322-second recursive ownership step. It returned `130`; no verification container
+or final image tag was created, and its temporary context was removed. The final
+Dockerfile instead installs as `node` and assigns ownership while copying files,
+avoiding the recursive dependency ownership rewrite.
+
+The revised real smoke attempt (`c6752512-3ea2-4ebc-a345-648d3d351126`) built
+successfully with `--pull --no-cache`, installing 290 packages and auditing 293.
+The revised cache-removal step took approximately 4 seconds. Its baseline was
+`dd460383187cc18a14a154f47f7085eaade4c784`, with 36 hashed source inputs and source
+manifest SHA-256
+`5b813575ca3350ea917eabb3d92087953d8dc76447ad1fb0b4ef3408ca751a5a`.
+That manifest identifies the exact then-current overlay, not later documentation
+edits or the subsequent host metadata refinement for failed builds.
+
+Actual container inspection confirmed UID/GID `1000:1000`, network `none`, all
+capabilities dropped, `no-new-privileges:true`, no privileged execution, and no
+mounts. Runtime preflight confirmed Node `24.21.0`, npm `11.19.0`, UID `1000`,
+source integrity, and absence of development configuration, old generated output,
+and old reports. Generation then failed with exit `1`: Prisma attempted to fetch
+`debian-openssl-3.0.x/schema-engine.gz.sha256` for engine revision
+`d1b3f377ca835d73fd50954a5e22128b9ebdd6b8` from `binaries.prisma.sh` and received
+`EAI_AGAIN` with networking disabled. This is missing engine-asset acquisition,
+not a PostgreSQL connection or a request for database credentials.
+
+Generated-artifact verification, both container type checks, and all 22 offline
+tests were **not run**. No offline JSON report was created or substituted. The
+host retained current build/runtime logs, source manifest, `run.json`, and
+`host.json`, extracted the generation failure successfully, and returned `1`.
+Its owned container, unique image tag, and temporary context were removed. The
+base image and shared build cache were retained. Local type checks passed using
+the existing installed dependencies/generated client; they do not establish
+container compatibility after generation.
+
+**Superseded proposal:** Direct invocation of the engine postinstall hook was
+proposed after the blanket-suppression failure, but was never adopted. Native npm
+strict approval replaces that proposal. Do not invoke hooks manually, bypass
+checksums, or enable runtime networking to hide missing assets.
+
+**Controlled native-policy evidence:** Five isolated synthetic cases verified
+unreviewed rejection, approved execution, version-mismatch rejection, denial
+precedence, and suppression behavior. Only the approved fixture's three hooks
+executed; unreviewed/version-mismatch cases returned `1` before any hook ran.
+Two fresh no-cache candidate installs (`bd7c7682-c3a8-4475-a5df-d3a6907dbf11` and
+`c608928a-514e-4207-b3aa-97ec6c5bb348`) each installed 290 packages and audited 293.
+Only Prisma's reviewed preinstall and engine postinstall executed. Those overall
+builds failed respectively on the temporary checker's unwritable evidence path
+and a follow-up checksum-fetch timeout; installation success did not turn those
+failures into passing builds.
+
+The bounded follow-up (`1752a52f-e7f3-43a4-8ebe-9d433034f663`) reused a completed
+strict-install layer and verified the retained checked-download checksum evidence.
+It confirmed a 23,516,472-byte engine with mode `0755`, revision
+`d1b3f377ca835d73fd50954a5e22128b9ebdd6b8`, and SHA-256
+`7116e00278a793ee13db6f0a732c1aaec10f795a37bc02e3a7df3b06b2f1311f`.
+Before runtime there was no development configuration or generated application
+client. With networking disabled and the existing security settings, generation,
+nine-model artifact checks, both type checks and all **22 offline tests across two
+files** passed (0 failed, 0 skipped). Current JSON/identity/freshness checks and
+extraction passed, exit status was `0`, and owned container/image/temporary resources
+were removed. Evidence remains locally under ignored
+`apps/registry-api/.vitest/lifecycle-policy/<run-id>/`. This is controlled candidate
+evidence, not formal Stage C acceptance or hosted CI evidence.
+
+**Permanent policy adoption:** Root `.npmrc` and manifest approvals now implement
+the [approved installation procedure](development-setup.md#prerequisites-and-dependencies).
+Changing only approval metadata needs no dependency resolution change: the lockfile
+remains unchanged. The helper's policy/asset modes reuse native npm enforcement;
+no custom hook executor, direct Prisma lifecycle command, or private npm policy
+API is introduced. Formal Stage C must still repeat a complete successful uncached
+run of the reviewed implementation and exercise actual failure/cancellation,
+missing-report and cleanup paths. Roadmap completion remains unchanged.
+
+The permanent-policy smoke run (`45467f9a-1702-4ae6-b220-d041d3549285`) used
+`node scripts/verify-docker.mjs`, Docker `29.8.2`, and a 37-input controlled
+snapshot with source-manifest SHA-256
+`0251acb690e34ad3277ccd2f0e56ebf4450871ba6c41aee251125a54a97a5745`.
+Its `--pull --no-cache` build performed a fresh locked install; the dependency
+layer was not reused. Effective policy passed before installation; foreground
+logs recorded the approved hooks. Package/platform/engine, executable permissions,
+revision, retained checksum evidence and absence of generated output checks passed.
+Runtime policy/asset checks, network-disabled generation, all nine model artifacts,
+both compiler checks and **22 offline tests across two files** passed (0 failed,
+0 skipped). Current `assets.json`, `run.json` and `offline.json` were extracted
+with identity/freshness/hash checks. Container and host exit codes were `0`;
+owned container, image tag and temporary context were removed. Logs and evidence
+remain under ignored `apps/registry-api/.vitest/docker/<run-id>/`. Later edits
+recording this result and refining documentation do not change the tested policy
+or executable helpers. This smoke run is preliminary evidence, not formal Stage C.
+Root helper syntax checks, both local compiler checks, controlled-context checks
+and documentation checks also passed. A sandbox-local policy check could not
+establish the toolchain; the same command passed outside the sandbox and in Docker.
+
+**Historical lifecycle regression proposal:** Before permanent tooling coverage,
+the proposed candidate was one future offline file with five cases for
+unreviewed rejection, approved execution, version mismatch, denial precedence,
+and policy-override rejection. Temporary probes established that synthetic tarballs
+seeded into an isolated npm cache, a fixed fixture lockfile and `npm ci --offline`
+exercise exact-version behavior without an HTTP registry or private npm APIs.
+All five groups passed; the override group covered four overrides and a valid
+control. Measured wall time was 101.5 seconds, including 34.9 seconds for cache
+preparation, while a Docker install was also running. This is an observed host
+cost, not a prediction for CI. A permanent implementation could share one minimal
+hook fixture across policy variants rather than retain the probe's three packages.
+Cache/fixture upkeep and npm-specific assertions remain maintenance costs. The
+existing policy check supplies override detection. Scope, timing on an otherwise
+idle Linux runner, setup timeouts and the choice to add this cost to the default
+offline suite required review before expansion. The approved implementation now
+shares one package fixture in the separate [tooling integration suite](#tooling-regression-tests);
+the registry offline suite remains unchanged.
+
+Fresh installation reported 3 high and 1 critical npm vulnerability. A read-only
+audit of the unchanged lockfile also returned those four findings (exit `1`); the
+critical package is transitive `cross-spawn`, with Windows-related advisories
+[GHSA-ghv9-86vm-4v8m](https://github.com/advisories/GHSA-ghv9-86vm-4v8m) and
+[GHSA-m6qr-m48x-3xhh](https://github.com/advisories/GHSA-m6qr-m48x-3xhh).
+This differs from the historical 3-high report; no dependencies changed and no
+fix or vulnerability exception was applied. Reachability and remediation require
+separate review before selecting CI audit policy. Functional verification is not
+a clean dependency-security result. The audit JSON is retained beside the first
+attempt's logs, separately from test evidence.
+
+### Independent review correction probes
+
+The initial correction probe run passed 34 of 39 scenarios. Five failures exposed
+npm refusing the same `/dev/null` file for both user/global configuration; separate
+empty temporary files corrected that implementation error. The rerun passed
+**39/39**, with no skipped probes, outside the restricted sandbox on Linux/WSL.
+Results are retained under ignored
+`apps/registry-api/.vitest/corrections/11ea6553-a31e-48d2-bd41-72df84dc31f1/results.json`.
+A subsequent expanded run passed **42/42** with no skips, including the actual host
+helper's mocked log-open and user-cancellation cleanup paths, plus bounded unfinished
+log finalization. Its record is
+`apps/registry-api/.vitest/corrections/68ddaca2-7d6b-4bb1-b1f6-0103528ed372/results.json`.
+Separate isolated original-code probes reproduced the ancestor containment bypass,
+failed-file report acceptance, and unhandled log-open failure; results are retained
+beside that record. They used fictional external files and a mocked Docker command.
+The correction probes cover contained/symlink/ancestor/sibling paths and actual
+snapshot rejection;
+npm workspace growth, omissions and altered manifests; real-format and synthetic
+report consistency; stream open/write/finalization failures; process errors,
+timeout, cancellation, ignored SIGTERM, descendant-held pipes; and a mocked Docker
+cleanup failure preserving the original exit. All temporary fixture resources were
+removed. These are targeted host/synthetic probes, not permanent suite additions
+or evidence of actual Docker failure handling. The original 22 tests are unchanged.
+
+The final host correction also releases an unresponsive child handle after the
+hard deadline. Its 42-probe rerun passed **42/42**, no skips, recorded at
+`apps/registry-api/.vitest/corrections/5b7e3c42-fe95-4fa0-b5b9-7d72d00f2e29/results.json`.
+One intermediate rerun recorded 41 passes and one failure at an outer 20-second
+mock-test deadline during concurrent Docker work. That probe did not distinguish
+setup from cancellation time, so contention is not an established root cause.
+The refined probe separately bounds setup and post-signal completion; the passing
+run measured 2.895 seconds of setup and 5.697 seconds from signal through cleanup.
+Production timeouts/grace periods were unchanged. No owned mock process remained.
+
+A corrected Docker smoke run, `1f98b146-af9f-4d23-9bb4-090f6b506547`, passed on
+Docker `29.8.2`. It used the pinned Node/npm image and `--pull --no-cache`, verified
+both workspace manifests before fresh installation, ran only approved hooks,
+validated the locked engine, then generated with networking disabled as UID 1000.
+Both compiler checks and **22/22 offline tests** passed (two files, no skips).
+The independently discovered inventory, report/asset hashes, extraction, and
+container exit `0` were verified; owned container, image tag and temporary context
+were removed. Evidence remains under ignored
+`apps/registry-api/.vitest/docker/1f98b146-af9f-4d23-9bb4-090f6b506547/`.
+
+A separate inspection of that owned image's actual Docker export examined all
+17 layers: **zero `/home/node/.npm` entries**, three retained Prisma cache/checksum
+files, and the required engine executable. The temporary export archive was
+removed. No comparable image-size/export benchmark is claimed. Fresh installation
+still reported three high and one critical vulnerability; policy, versions and
+resolutions were unchanged.
+
+Smoke source-manifest SHA-256 was
+`778540a0f37747b188114d2b3cc091d9f84ffb7cc9aa5168cc01cbeca8788a58`.
+Later host-helper termination corrections and testing-document updates postdate
+that snapshot. Those changes are covered by targeted synthetic probes, not that
+Docker execution. An exact final-snapshot run and actual Docker
+failure/cancellation/cleanup scenarios remain formal Stage C requirements. No
+permanent regression suite, CI workflow, or roadmap completion was introduced at
+that correction checkpoint. Permanent tooling coverage is described above.
+
+The subsequent process-group escalation correction is recorded under ignored
+`apps/registry-api/.vitest/corrections/7e1e76ad-2377-404b-a4f5-ddb43b82c1af/`.
+The exact before-fix reproducer settled 12 ms after SIGTERM and left a silent,
+SIGTERM-ignoring descendant alive beyond its 300 ms grace plus 250 ms drain window.
+After the fix, direct-child/log completion no longer cancelled escalation: timeout,
+cancellation and logging probes sent SIGKILL at 300–301 ms and preserved their
+primary failure kinds. Independent Linux process-state/exit-status observations
+confirmed termination; a probe-only subreaper reaped every orphan, including zombies.
+All six final process scenarios passed, including graceful group exit, held pipes
+and normal success without a grace delay. The unchanged 42 correction probes also
+passed again (`88a5b9ba-3b50-4c94-9e6b-6f02d0798339`). Initial readiness guards failed
+before the synthetic scenarios could complete; final runs used a larger controlled
+startup window with the same short escalation deadlines. Production defaults remain
+five seconds plus two seconds. This is synthetic-process/mocked-Docker evidence;
+no new Docker execution or formal Stage C acceptance was performed.
 
 ### Initial workflow acceptance and evidence
 

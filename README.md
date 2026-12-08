@@ -136,7 +136,8 @@ or agent entry point yet.
 
 Ubuntu WSL is the local development environment. Use the Node.js and npm
 versions declared in [.nvmrc](.nvmrc) and [package.json](package.json). Docker
-Engine and Docker Compose v2 are required only for database work.
+Engine and Docker Compose v2 are required for database work; disposable
+verification uses Docker Engine and Buildx.
 
 From the repository root, with nvm already installed:
 
@@ -145,12 +146,14 @@ nvm install
 nvm use
 node --version
 npm --version
-npm ci --ignore-scripts
+node scripts/verify-container.mjs --policy
+npm ci --include=dev --include=optional
 ```
 
-Confirm both versions against the declarations and preserve lifecycle-script
-restrictions. The complete fresh-checkout installation and Prisma generation
-procedure remains unverified.
+The policy check verifies exact toolchain versions and effective strict lifecycle
+approvals before installation. See the [setup guide](docs/development-setup.md#prerequisites-and-dependencies)
+for approval rationale and override handling. Complete fresh-checkout acceptance
+remains pending.
 
 Follow the [development setup guide](docs/development-setup.md) for private
 environment initialization, optional database startup, and Prisma commands.

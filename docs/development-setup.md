@@ -7,8 +7,9 @@ again. Use only fictional data.
 
 Earlier foundation work recorded local installation, database readiness, and a
 read-only connection check. A complete fresh-checkout setup remains unverified.
-Compose rendering is also unverified in the current execution environment because
-the Docker CLI is unavailable. Commands below are setup instructions; the
+Docker CLI access now works outside the restricted Codex sandbox; socket access
+inside it remains denied. Developer-reported synthetic Compose checks passed and
+were not rerun for this checkpoint. Commands below are setup instructions; the
 [testing documentation](testing.md#fresh-checkout-generation-assessment) identifies
 the independent generation path's preliminary execution evidence and limitations.
 
@@ -22,15 +23,47 @@ nvm install
 nvm use
 node --version
 npm --version
-npm ci --ignore-scripts
+node scripts/verify-container.mjs --policy
+npm ci --include=dev --include=optional
 ```
 
-Verify both versions against the declarations; the bundled npm version may differ.
-The install command uses the committed lockfile while suppressing dependency
-lifecycle scripts. Preserve the root allowlist and review any required script
-execution separately. Generated Prisma output is ignored and must be generated
-explicitly. Fresh dependency installation and network-disabled generation remain
-pending the [Checkpoint 1B Docker verification](testing.md#fresh-checkout-generation-assessment).
+The policy check verifies Node `24.21.0`, npm `11.19.0`, the reviewed root
+[.npmrc](../.npmrc), and effective npm settings before installation. It rejects
+policy environment overrides, disabled strict enforcement, script suppression,
+unrestricted execution, and an external `allow-scripts` setting. It prints only
+toolchain and approval information. If it fails, inspect settings privately rather
+than bypassing it or printing all npm configuration. Installation uses the
+committed lockfile and native npm lifecycle enforcement.
+
+The root [manifest](../package.json) owns version-specific decisions:
+
+| Entry | Rationale |
+| --- | --- |
+| `prisma@7.10.1: true` | Permit the reviewed preinstall Node compatibility check. It does not prepare a database or generate the application client. |
+| `@prisma/engines@7.10.1: true` | Permit the reviewed postinstall download of the locked platform schema engine. No manual hook invocation is required. |
+| `fsevents@2.3.3: false` | Conservatively deny the optional macOS dependency flagged by lockfile metadata. Its checksum-verified tarball has no actual install hook or `binding.gyp`; this decision is not evidence of hook execution. |
+
+`strict-allow-scripts=true` makes unreviewed dependency hooks fail installation.
+Explicit denials skip hooks; a matching denial wins over an approval. Without
+strict enforcement, npm `11.19.0` only warns about unreviewed hooks. The former
+blanket-suppression path is superseded. Do not use unrestricted-script flags or
+manually execute Prisma lifecycle scripts. Approvals cover the package's hooks,
+not just one event; root/workspace scripts remain trusted project code.
+
+Before a dependency upgrade, inspect the new package's hooks and transitive
+installation requirements, review security findings and lockfile changes, then
+renew only justified exact-version approvals or explicit denials. Remove obsolete
+entries; never approve all pending packages automatically. Re-run policy checks,
+isolated installation, engine checks and the applicable verification suite.
+CLI and environment settings can override npm configuration, so arbitrary commands
+are not secured by the repository file alone. Keep the same pinned toolchain and
+policy in future CI; do not put credentials or authentication tokens in root
+`.npmrc`. Lifecycle approval does not resolve dependency vulnerabilities.
+
+Generated Prisma output remains ignored and is created explicitly. The controlled
+native-policy experiment passed installation and network-disabled verification;
+complete fresh-checkout acceptance remains Stage C work. See the
+[Docker evidence and limits](testing.md#disposable-docker-verification--checkpoint-1b2b).
 
 Development database work requires Docker Engine access and Docker Compose v2
 with `up --wait` support. Offline tests require neither Docker nor development
@@ -126,8 +159,9 @@ it. Its host is fixed to `127.0.0.1`.
 
 Compose instead interpolates shell values ahead of its environment file. It has
 defaults for database, user, and host port; `${POSTGRES_PASSWORD:?...}` requires a
-nonempty password. This rejection is established by source inspection; actual
-Compose rendering remains unverified here. Avoid conflicting exported settings,
+nonempty password. Source inspection and the developer's synthetic Compose checks
+support this behavior; this checkpoint did not rerun Compose rendering. Avoid
+conflicting exported settings,
 which can make Compose and Prisma use different configurations.
 
 ## Development database
@@ -171,9 +205,11 @@ a database client, connecting to PostgreSQL, or applying migrations.
 Here, `offline` means generation without database configuration or access; it is
 not a network-isolation guarantee. Initial dependency or Prisma engine-asset
 acquisition may require network access. Preliminary verification reused installed
-dependencies and reported no engine download. Fresh installation and generation
-with networking disabled remain future Docker verification work. See
-[the recorded evidence and limits](testing.md#fresh-checkout-generation-assessment).
+dependencies and reported no engine download. The historical script-suppressed
+Docker install lacked an engine and failed generation with networking disabled.
+The approved native lifecycle policy acquires that engine during installation;
+the controlled candidate then generated successfully with networking disabled.
+See [the recorded evidence and limits](testing.md#disposable-docker-verification--checkpoint-1b2b).
 
 The schema-only config is an explicit generation path, not a universal security
 boundary preventing arbitrary Prisma CLI operations with other configurations or
@@ -198,6 +234,70 @@ offline check. No migration command is part of routine setup here: the prepared,
 statically reviewed migration still needs isolated application and enforcement
 tests. See [testing.md](testing.md) and the [roadmap](roadmap.md).
 
+## Tooling verification
+
+Registry Vitest commands remain separate from root helper regressions:
+
+```bash
+npm run test:tooling:unit
+npm run test:tooling:integration
+npm run test:tooling
+```
+
+Use pinned Node/npm on Linux/WSL with Git and `tar`. Process integration also needs
+Python 3's standard library and Linux subreaper support for reliable orphan cleanup;
+missing prerequisites fail rather than skip tests. Neither suite requires Docker,
+PostgreSQL, development credentials or a registry download. Temporary fixtures use
+isolated configuration and caches. See [tooling testing details](testing.md#tooling-regression-tests)
+for coverage, cleanup, measured costs and local/future CI frequency. These commands
+do not perform formal Docker acceptance.
+
+## Disposable verification image
+
+[Dockerfile.verify](../Dockerfile.verify) is verification infrastructure, not an
+application deployment image. It installs locked dependencies in a preparation
+stage and leaves generation, both type checks, and offline tests to a non-root
+container started with networking disabled. It needs no host dependency install
+or development database setup.
+
+From the repository root in the normal Ubuntu WSL terminal, with the declared
+Node.js version, Git, Docker Engine, and the Buildx plugin available:
+
+```bash
+node scripts/verify-docker.mjs
+```
+
+The helper builds from a hashed temporary snapshot of baseline Git files plus
+only its explicitly listed verification changes; it never builds the live
+workspace directly. It retains evidence under the ignored
+`apps/registry-api/.vitest/docker/<run-id>/` directory and returns nonzero on
+verification, required evidence, or cleanup failures. Read `host.json`, `run.json`,
+and available logs/reports there. Do not use broad Docker prune commands.
+
+Snapshot overlays reject symlinked files/ancestors and external canonical paths;
+keep source files unchanged while the snapshot is prepared. Workspace manifests
+are inventoried from the complete snapshot and checked again before installation;
+adding a workspace requires updating the explicit Dockerfile manifest copies.
+The same install layer validates Prisma assets and removes npm's download cache,
+while retaining Prisma's checksum cache. Before tests, Vitest independently lists
+expected offline files; report validation rejects missing, duplicate, or unexpected
+files. This does not independently enumerate every test case.
+
+Logging failures, cancellation, and timeouts use bounded process-group termination
+before owned-resource cleanup. Killing the Docker CLI does not establish daemon
+cleanup. See [testing.md](testing.md#disposable-docker-verification--checkpoint-1b2b)
+for exact bounds, evidence interpretation, and residual limitations.
+
+The image checks effective policy before installation and verifies the acquired
+engine before runtime. It keeps Prisma's checked-download checksum evidence;
+that is distinct from obtaining an independent checksum response. Missing or
+inconsistent assets fail the build instead of relying on a successful hook exit.
+
+[Testing documentation](testing.md#disposable-docker-verification--checkpoint-1b2b)
+owns image provenance, runtime controls, artifact handling, current smoke evidence,
+and the outstanding formal Stage C acceptance work. This does not establish
+hosted CI or production containerization.
+
 ## Troubleshooting without disclosing secrets
 
 | Symptom | Private checks and safe next step |
@@ -207,7 +307,7 @@ tests. See [testing.md](testing.md) and the [roadmap](roadmap.md).
 | Compose and Prisma disagree | Check for conflicting shell exports and the different precedence rules above. Keep Legal Registry's development host port at `5434`. |
 | Authentication fails with an existing volume | Check the configured values against the existing role privately. Changing the file alone does not rotate a stored password; preserve the volume and investigate separately. |
 | Docker CLI unavailable | Restore Docker/WSL integration before database setup. Do not treat static configuration inspection as successful Compose rendering. |
-| Generated client missing | Run `prisma:generate:offline` to generate without development settings. Fresh dependency installation and network-disabled Docker verification remain pending. |
+| Generated client missing | After approved installation, run `prisma:generate:offline` without development settings. If the engine is missing, inspect policy/download failure evidence; do not bypass checksums or supply database credentials. |
 
 Keep test-specific troubleshooting and verification commands in
 [testing.md](testing.md). No instructions here authorize resetting a database,
