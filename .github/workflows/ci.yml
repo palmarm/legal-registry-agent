@@ -57,6 +57,16 @@ jobs:
       - name: Check test types
         run: npm run typecheck:test --workspace @legal-registry/registry-api
 
+      - name: Prepare empty offline inventory (temporary negative control)
+        run: |
+          destination="${RUNNER_TEMP}/registry-empty-discovery-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          test ! -e "$destination"
+          test -d apps/registry-api/test/offline
+          mv -- apps/registry-api/test/offline "$destination"
+          inventory="$(cd apps/registry-api && node ../../node_modules/vitest/vitest.mjs list --config vitest.config.ts --filesOnly --json)"
+          test "$inventory" = '[]'
+          printf 'CI_EMPTY_DISCOVERY_CONTROL run_id=%s attempt=%s sha=%s inventory=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA" "$inventory"
+
       - name: Run registry offline tests and validate current evidence
         id: offline
         run: node scripts/verify-ci.mjs offline
