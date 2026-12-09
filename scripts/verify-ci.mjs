@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { digest, discoverSuites, inspectReport, verifyEngine, verifyGenerated, verifyNpmPolicy } from "./verify-container.mjs";
@@ -111,6 +111,12 @@ export function main(mode) {
   state.offline = { identity, inventory, startedAt: Date.now() }; save(state);
   const code = command("test:offline");
   Object.assign(state.offline, { finishedAt: Date.now(), exitCode: code }); save(state);
+  // Disposable missing-report control; never merge this injection.
+  assert(code === 0, "Missing-report control requires successful registry tests.");
+  const currentReport = resolve(project, "apps/registry-api/.vitest/offline.json");
+  assert(existsSync(currentReport), "Missing-report control requires the current report.");
+  unlinkSync(currentReport);
+  console.log(`CI_MISSING_REPORT_CONTROL run_id=${identity.runId} attempt=${identity.attempt} sha=${identity.sha}`);
   const evidence = publishReport(project, state.offline, resolve(directory, "artifacts"));
   assert(process.env.GITHUB_OUTPUT, "Missing step-output destination.");
   appendFileSync(process.env.GITHUB_OUTPUT, "evidence=validated\n");
