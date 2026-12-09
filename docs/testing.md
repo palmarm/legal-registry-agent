@@ -24,7 +24,7 @@ acceptance review and developer closure of Checkpoint 1B.2 are now recorded
 | Final Stage B review | Empty-suite P2 closed using retained execution evidence, matching source hashes and preservation checks. Fresh subprocess probes were blocked by EPERM; they were not successful independent reruns. |
 | Dependency security / 1B.2C.1–2 | Assessment and targeted remediation complete. Acceptance full/production audits reported zero findings; bundled Effect remains affected under the developer-approved restricted temporary acceptance, reaffirmed on 8 December 2026. |
 | Formal Docker Stage C / 1B.2C.3 | Exact revision `b41a11f` accepted on 8 December 2026, including real Docker negative controls and cleanup. Independent review satisfactory; developer approved Checkpoint 1B.2 closure. Earlier smoke snapshots remain preliminary evidence only. |
-| Checkpoints 1B.3–5 | GitHub Actions implementation is next; hosted CI verification and overall CI foundation acceptance remain pending. |
+| Checkpoints 1B.3–5 | Initial offline workflow implemented for review; hosted CI verification and overall CI foundation acceptance remain pending. |
 | Checkpoint 2 and Phase B/C | Zod test-target guards, isolated PostgreSQL migration execution and integrity/privilege tests remain pending. |
 
 Commands and safeguards below describe current implementation or explicitly
@@ -409,7 +409,7 @@ or M1 as a whole.
 These paths are retained evidence, not tracked fresh-checkout inputs. The summary
 records the pre-approval state; this dated closure records the subsequent developer
 approval and independent verdict. No tests, audit or Docker operations were repeated
-for this documentation update.
+by the 1B.2 closure documentation task.
 
 ### Exact-revision execution and layer diagnostic
 
@@ -488,21 +488,21 @@ Acceptance does not establish an independently fetched engine checksum, inspecti
 of the exact success image's layers (the diagnostic was separate), or unmodified
 source for negative controls. Daemon-outage and externally forced host-termination
 behavior were not exercised. Container isolation is not an absolute security
-boundary. Hosted CI is neither implemented nor verified. Next is **Checkpoint
-1B.3 — GitHub Actions implementation**, followed by 1B.4 hosted verification and
+boundary. At closure, hosted CI was neither implemented nor verified. The next step
+was **Checkpoint 1B.3 — GitHub Actions implementation**, followed by 1B.4 hosted verification and
 1B.5 overall CI foundation acceptance; Checkpoint 2 and database work remain gated.
 
 ## Checkpoint 1B — Planned CI foundation
 
 GitHub Actions on GitHub-hosted Linux is selected; Ubuntu WSL remains the local
 development environment. This checkpoint precedes Checkpoint 2. Stage A/B
-prerequisites are implemented and integrated; the CI workflow itself remains
-planned. [Checkpoint 1B.2 is closed](#formal-docker-acceptance-and-closure--checkpoint-1b2c3);
+prerequisites are implemented and integrated; the initial CI workflow is implemented
+for review, not published or hosted-verified. [Checkpoint 1B.2 is closed](#formal-docker-acceptance-and-closure--checkpoint-1b2c3);
 Checkpoint 1B.3 implements GitHub Actions, 1B.4 verifies hosted execution, and 1B.5
 accepts the overall CI foundation. Verify remaining runner/runtime compatibility,
 usage allowances and fresh hosted generation rather than assuming local evidence
 proves them.
-No workflow exists and no hosted verification has occurred.
+[ci.yml](../.github/workflows/ci.yml) now exists; no hosted verification has occurred.
 
 Plan push and pull request runs using the committed lockfile and `npm ci`.
 Explicitly establish compatibility with Node `24.21.0`, npm `11.19.0`, and the
@@ -517,6 +517,165 @@ PR event handling, and current-run artifact retention. Untrusted PR code must
 not gain privileged tokens or secrets. Choose runner image/architecture and
 inspect its actual software/network behavior; hosted image updates remain a
 compatibility consideration even with pinned actions and runtime versions.
+
+### Initial offline workflow — Checkpoint 1B.3
+
+The [workflow](../.github/workflows/ci.yml) triggers on every push and ordinary
+`pull_request`, without branch/path filters. One sequential job, **Offline
+verification (Linux)** (`offline-verification`), uses `ubuntu-24.04`, read-only
+`contents` permissions and a 15-minute timeout. Concurrency groups include the
+workflow, event name and ref; superseded runs cancel within that group. Push and
+PR checks remain separate. No `pull_request_target`, secrets, database service,
+Docker execution, deployment or write/OIDC permissions are introduced.
+
+Official upstream release/tag/commit metadata and each pinned `action.yml` were
+inspected on 9 December 2026:
+
+| Action / stable release | Immutable commit |
+| --- | --- |
+| [checkout v7.0.1](https://github.com/actions/checkout/releases/tag/v7.0.1) | `3d3c42e5aac5ba805825da76410c181273ba90b1` |
+| [setup-node v7.2.0](https://github.com/actions/setup-node/releases/tag/v7.2.0) | `8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce` |
+| [upload-artifact v7.0.2](https://github.com/actions/upload-artifact/releases/tag/v7.0.2) | `cf430e030ddbb5b0abf93d22962f4752f3646cd9` |
+
+All three use the Node 24 action runtime; checkout documents runner `2.327.1`
+or later for that runtime. The official [Node 24.21.0 npm manifest](https://github.com/nodejs/node/blob/v24.21.0/deps/npm/package.json)
+records bundled npm `11.19.0`; no separate npm installation is planned. The
+[Ubuntu 24.04 image inventory](https://github.com/actions/runner-images/blob/main/images/ubuntu/Ubuntu2404-Readme.md)
+is compatibility information, not execution evidence or a frozen runner image.
+The workflow follows [GitHub workflow syntax](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax)
+and [secure-use guidance](https://docs.github.com/en/actions/reference/security/secure-use).
+Recheck release provenance and inputs when renewing action pins.
+
+Execution order:
+
+1. Shallow checkout of `github.sha`, with persisted credentials disabled and no
+   submodules. For PRs this is the normal test merge revision, not the head branch.
+2. setup-node reads `.nvmrc`, selects x64 and explicitly disables package-manager
+   caching. No dependency cache or `node_modules` is restored.
+3. The [CI adapter](../scripts/verify-ci.mjs) checks `HEAD == GITHUB_SHA`, Linux x64,
+   Node `24.21.0`, npm `11.19.0`, Python 3, `/proc` and process-local child-subreaper
+   support. It refuses existing development `.env` paths, dependency directories,
+   generated clients and old reports without reading development credentials.
+   Exclusive run/attempt state, empty isolated npm user/global configs and a fresh
+   npm cache live under `RUNNER_TEMP`. Runner-specific paths are supplied in the
+   preflight step's environment (where `runner` context is available), then only
+   those three non-secret npm paths are persisted through `GITHUB_ENV`. Existing
+   effective-policy checks run before
+   installation; version/policy errors stop the job rather than installing another
+   toolchain or weakening lifecycle controls.
+4. `npm ci --include=dev --include=optional` installs from the committed lockfile,
+   preserving native strict enforcement, exact approvals/denial and the scoped
+   Effect override. Foreground hook diagnostics remain in the job log.
+5. The adapter reuses engine identity/checked-download validation, executes
+   `prisma:generate:offline` and verifies newly generated entry points, model
+   exports and embedded schema. No client is instantiated. This hosted job is
+   network-enabled; credential-free generation does **not** claim the network
+   isolation established separately by Docker acceptance.
+6. Existing application/test type checks, registry offline tests, then
+   `npm run test:tooling` run sequentially. All retain their discovery/execution
+   guards. Any required command failure fails the job; normal later verification
+   steps stop after a failure.
+
+#### Current-run evidence and failure handling
+
+The adapter uses existing Vitest `list` discovery and `inspectReport`, with an
+explicit hosted workspace root; Docker defaults remain unchanged. It rejects
+pre-existing reports, records run ID/attempt/event SHA, execution timestamps and
+independently discovered file inventory, and validates format, freshness, suite
+coverage, uniqueness, assertion/aggregate consistency and nonempty execution.
+A suite-load failure can be retained as failure evidence even without assertions;
+an otherwise passing empty or skipped/TODO-only file cannot establish success.
+File-level inventory does not prove every intended individual test remains present.
+
+Only validated current `offline.json` and a matching `run.json` (identity,
+execution window, inventory, command status, report hash and verdict) enter the
+nonhidden `RUNNER_TEMP/registry-ci-<run-id>-<attempt>/artifacts` directory. A final
+recheck requires both exact selected files and validates identity/hash/contents
+again before publication. The unchanged Node tooling guard independently rejects
+empty, skipped/TODO-only and incomplete required tooling entry execution.
+
+A valid failing registry report is retained, but the adapter preserves its command
+failure. A passing JSON report cannot override a nonzero command status. Missing,
+stale, malformed or incomplete expected evidence fails verification and is not
+published as validated evidence. Setup/discovery failure before registry execution
+means no test report was expected; job logs show the failure, not a passing or
+fabricated test result. Tooling failure after successful registry execution leaves
+registry evidence available and the job failed; tooling diagnostics remain in logs.
+
+Artifact recheck/upload use explicit `!cancelled()` conditions, so valid registry
+evidence can be retained after test/tooling failure without making the job green.
+Cancelled jobs do not force upload; interruption before validation may leave no
+artifact. GitHub handles runner cancellation/teardown; abrupt termination does not
+guarantee fixture cleanup or diagnostics. These are not Docker daemon lifecycle
+claims. No `continue-on-error` masks failures; required upload failure fails the job.
+
+Retrieve **offline-verification-<run-id>-<attempt>-<sha>** from the workflow run's
+Artifacts section. Retention is **seven days**, `if-no-files-found: error`, hidden
+files excluded. Only the two named JSON files are selected, never entire report
+folders, environment dumps, dependencies, generated code or unrelated logs. Reports
+can include checkout paths, test names and assertion diagnostics: use fictional
+fixtures only and review diagnostic changes. Validation is not a general secret
+scrubber and cannot make malicious PR code trustworthy.
+
+#### Publication prerequisite and hosted acceptance
+
+The existing [restricted bundled-Effect acceptance](#targeted-dependency-security-remediation--checkpoint-1b2c2)
+allows reviewed development/verification inputs, not arbitrary untrusted PR
+configuration. Ordinary PRs execute proposed code; read-only tokens, ephemeral
+runners and strict dependency approvals do not resolve that exposure. **Before
+publication/enabling runs**, the developer must verify repository Actions access,
+visibility, contributor permissions and approval settings, and ensure initial push
+branches/PR merge inputs are developer-reviewed. Require review/approval of the
+complete proposed revision before any outside-contributor workflow executes;
+[GitHub's fork-run approval controls](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
+do not substitute for reviewing same-repository branch code. Do not approve an
+unreviewed rerun/update. If settings cannot enforce this restricted initial use,
+do not publish/enable the workflow without a new developer security decision.
+No settings or exception were changed here; the **7 January 2027** deadline and
+all reassessment triggers remain, including reassessment before hosted CI approval.
+
+Checkpoint 1B.4 must establish actual push/PR success, deliberate test/empty-discovery
+failure, invalid/missing artifact rejection, cancellation behavior, exact runner and
+toolchain compatibility, engine acquisition and seven-day artifact retrieval.
+Check Actions allowances, storage/retention limits and whether 15 minutes suffices
+on the real runner; no hosted outcome or sufficient billing allowance is assumed.
+Checkpoint 1B.5 still requires developer acceptance. No CI deployment is planned.
+
+
+#### Local implementation verification — 9 December 2026
+
+On `feat/ci-offline-verification` from `0c352ce`, the focused helper file passed
+**37 tests** outside the sandbox. Full `npm run test:tooling` then passed **76 unit
+and 17 integration tests (93 total)**, zero failures/cancellations/skips/TODOs;
+native suite durations were 265.69 and 37.19 seconds. Nineteen added tests exercise
+the actual CI adapter/validators with synthetic reports and isolated subprocess
+fixtures; all previous tooling assertions remain. Both registry compiler commands
+passed, and `test:offline` passed the unchanged **22 tests** across two files
+(54.99 seconds). The current JSON report confirmed those totals. Counts record
+this execution, not discovery limits or future runner performance.
+
+A source-only temporary preflight fixture, without dependencies or development
+`.env`, verified the actual checkout/toolchain/policy/Python subreaper checks
+(final probe: exit 0, 3.78 seconds); reusing its run state failed (exit 1). It performed no
+installation or database operation, and its temporary tree was removed. Adapter
+CLI controls preserved an intentional test exit 17 while retaining valid failing
+evidence; missing/malformed reports and stale identity exited 1 without advertising
+validated evidence. Fixture processes/files use existing owned temporary cleanup.
+
+The initial sandbox-focused attempt failed with only a file-wrapper diagnostic;
+it is not a pass. The subsequent run outside the sandbox passed as reported above.
+After correcting step-scoped npm-path export against GitHub's
+[context availability rules](https://docs.github.com/en/actions/reference/workflows-and-actions/contexts#context-availability),
+the affected helper file passed again (37/37, 7.96 seconds), and the final preflight
+probe verified all three `GITHUB_ENV` exports. The full tooling run above preceded
+this small preflight correction; unrelated integration suites were not repeated.
+No assertions were weakened. Syntax/whitespace, documentation links and YAML
+parse/structure checks passed; official action inputs and SHA pins were compared
+to upstream metadata. `actionlint` was unavailable and was not installed, so these
+checks are not a complete workflow semantic validation or a GitHub-hosted run.
+Raw local logs/current report and preflight results are retained under ignored
+`apps/registry-api/.vitest/ci-implementation/` and `.vitest/offline.json` in that
+workspace. No fresh install, Docker acceptance, audit or hosted run was repeated.
 
 ### Fresh-checkout generation assessment
 
@@ -588,7 +747,8 @@ The [verification Dockerfile](../Dockerfile.verify), conventional
 [.dockerignore](../.dockerignore), [host helper](../scripts/verify-docker.mjs), and
 [runtime helper](../scripts/verify-container.mjs) implement the verification
 environment. This is separate from the development database Compose service and
-from any future application deployment image. No GitHub Actions workflow is added.
+from any future application deployment image. This Docker path does not execute
+the separate GitHub Actions workflow.
 
 **Base image selection:** The official `node:24.21.0-bookworm` tag was resolved
 with `docker buildx imagetools inspect`. Its multi-platform OCI index is
