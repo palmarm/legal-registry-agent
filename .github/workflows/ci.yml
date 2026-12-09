@@ -1,0 +1,82 @@
+name: Offline verification
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  offline-verification:
+    name: Offline verification (Linux)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    env:
+      npm_config_foreground_scripts: 'true'
+      npm_config_update_notifier: 'false'
+    steps:
+      - name: Check out event revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 1
+          persist-credentials: false
+          submodules: false
+
+      - name: Set up pinned Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          architecture: x64
+          package-manager-cache: false
+
+      - name: Verify checkout, prerequisites and npm policy
+        env:
+          NPM_CONFIG_USERCONFIG: ${{ runner.temp }}/registry-ci-${{ github.run_id }}-${{ github.run_attempt }}/user.npmrc
+          NPM_CONFIG_GLOBALCONFIG: ${{ runner.temp }}/registry-ci-${{ github.run_id }}-${{ github.run_attempt }}/global.npmrc
+          NPM_CONFIG_CACHE: ${{ runner.temp }}/registry-ci-${{ github.run_id }}-${{ github.run_attempt }}/npm-cache
+        run: node scripts/verify-ci.mjs prepare
+
+      - name: Install locked dependencies
+        run: npm ci --include=dev --include=optional
+
+      - name: Generate and verify fresh Prisma Client without credentials
+        run: node scripts/verify-ci.mjs generate
+
+      - name: Check application types
+        run: npm run typecheck --workspace @legal-registry/registry-api
+
+      - name: Check test types
+        run: npm run typecheck:test --workspace @legal-registry/registry-api
+
+      - name: Run registry offline tests and validate current evidence
+        id: offline
+        run: node scripts/verify-ci.mjs offline
+
+      - name: Run tooling regression tests
+        run: npm run test:tooling
+
+      - name: Recheck selected artifact identity, integrity and completeness
+        id: evidence
+        if: ${{ !cancelled() && steps.offline.outputs.evidence == 'validated' }}
+        run: node scripts/verify-ci.mjs evidence
+
+      - name: Publish validated registry evidence
+        if: ${{ !cancelled() && steps.evidence.outcome == 'success' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: offline-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: |
+            ${{ runner.temp }}/registry-ci-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/run.json
+            ${{ runner.temp }}/registry-ci-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/offline.json
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: false
