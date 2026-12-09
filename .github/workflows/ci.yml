@@ -57,13 +57,6 @@ jobs:
       - name: Check test types
         run: npm run typecheck:test --workspace @legal-registry/registry-api
 
-      - name: Cancellation readiness (temporary negative control)
-        run: |
-          printf 'CI_CANCEL_READY run_id=%s attempt=%s sha=%s\n' "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_SHA"
-          sleep 300
-          printf '%s\n' 'CI_CANCEL_WINDOW_EXPIRED: readiness window elapsed without cancellation.' >&2
-          exit 1
-
       - name: Run registry offline tests and validate current evidence
         id: offline
         run: node scripts/verify-ci.mjs offline
