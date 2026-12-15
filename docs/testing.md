@@ -22,9 +22,9 @@ acceptance review and developer closure of Checkpoint 1B.2 are now recorded
 | Stage A / 1B.2A | Credential-free generation implemented; fresh locked-install, network-disabled execution verified at formal acceptance. |
 | Stage B / 1B.2B | Verification image/helpers, strict lifecycle approvals and permanent regressions integrated. Latest recorded results: **74 tooling tests**, **22 registry offline tests**, and both compiler checks passed. |
 | Final Stage B review | Empty-suite P2 closed using retained execution evidence, matching source hashes and preservation checks. Fresh subprocess probes were blocked by EPERM; they were not successful independent reruns. |
-| Dependency security / 1B.2C.1–2 | Assessment and targeted remediation complete. Acceptance full/production audits reported zero findings; bundled Effect remains affected under the developer-approved restricted temporary acceptance, reaffirmed on 8 December 2026. |
+| Dependency security / 1B.2C.1–2 | Targeted remediation is complete. The developer reaffirmed restricted acceptance of the affected Prisma CLI bundle on 15 December 2026, with review due 7 January 2027. |
 | Formal Docker Stage C / 1B.2C.3 | Exact revision `b41a11f` accepted on 8 December 2026, including real Docker negative controls and cleanup. Independent review satisfactory; developer approved Checkpoint 1B.2 closure. Earlier smoke snapshots remain preliminary evidence only. |
-| Checkpoints 1B.3–5 | Initial offline workflow implemented for review; hosted CI verification and overall CI foundation acceptance remain pending. |
+| Checkpoints 1B.3–5 | PR #5 integrated offline CI into `staging` at `0729adc`. Hosted verification and formal CI foundation acceptance are complete as of 15 December 2026. The [hosted acceptance record](#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5) covers execution evidence and developer-confirmed operational controls. |
 | Checkpoint 2 and Phase B/C | Zod test-target guards, isolated PostgreSQL migration execution and integrity/privilege tests remain pending. |
 
 Commands and safeguards below describe current implementation or explicitly
@@ -313,9 +313,15 @@ Root `package.json` scopes the Effect override to `@prisma/config@7.10.1` and
 pins `effect` to `3.22.6`. This intentionally supersedes the parent's exact
 `3.20.0` pin to mitigate
 [GHSA-7589-6fvf-x4pw / CVE-2026-121707](https://github.com/advisories/GHSA-7589-6fvf-x4pw).
-Fresh official metadata still identifies `7.10.1` as the latest stable Prisma 7
-release; [upstream issue #31125](https://github.com/prisma/orm/issues/31125) remains
-open. Remove the override once a supported stable parent supplies patched Effect
+The 15 December 2026 investigation identified no stable Prisma release newer
+than `7.10.1`. The Prisma v7 development source had updated the CLI and config
+to Effect `3.22.1`, and Prisma 8 release candidates were left out of the project.
+A replacement requires inspection of the shipped CLI bundle. See the
+[npm release history](https://registry.npmjs.org/prisma),
+[latest stable GitHub release](https://github.com/prisma/orm/releases/latest),
+[v7 CLI source](https://github.com/prisma/orm/blob/02e21298cac8e44638489773422a24a99a7251c0/packages/cli/package.json)
+and [upstream issue #31125](https://github.com/prisma/orm/issues/31125).
+Remove the override once a supported stable parent supplies patched Effect
 natively and the replacement passes the same verification. Reassess it on Prisma
 upgrades. An initial `npm install --package-lock-only` retained old Effect;
 targeted `npm update effect --package-lock-only` produced the required resolution.
@@ -365,29 +371,30 @@ the initial adapter failure, unchanged raw `offline.json`, report validation and
 `bundled-effect-after.json`. Temporary directories are not durable fresh-checkout
 evidence; retain required records before removing them.
 
-**Bundled Effect: developer-approved restricted temporary risk acceptance.**
-The project developer explicitly approved this disposition on 8 December 2026.
-The developer reaffirmed this restricted acceptance on 8 December 2026 after
-reviewing the Stage C security reassessment. Stage C security review is complete;
-this decision does not establish hosted CI approval or fix the bundled code.
+**Restricted temporary acceptance of bundled Effect.**
+The developer approved the local and disposable Docker scope on 8 December 2026
+and explicitly reaffirmed the disposition on 15 December 2026 for local
+development, disposable Docker verification, and reviewed hosted CI execution.
 Prisma's CLI artifact
 `node_modules/prisma/build/cli.js` remains byte-identical to the assessed bundle
 (SHA-256 `4ab8a95f0072dfa7c3db869a5ff8f775499f22c346a4556991c0ae28eb1220fd`).
-It still contains Effect `3.20.0` and the affected TemplateLiteral decoding path.
-The override changes the separately resolved package only; npm's zero findings
-do not clear this bundled vulnerability. No exploit was executed, and complete
-reachability through this project's CLI usage has not been established.
+It still contains Effect `3.20.0` and the affected `Schema.TemplateLiteral` decoding
+path. Cross-spawn `7.1.2`, the scoped `@prisma/config@7.10.1` override to Effect
+`3.22.6`, and the existing lifecycle-script restrictions remain in effect. The
+override applies to the separately resolved package. A clean npm audit does not
+cover the embedded Effect bytes. The reviewed generation path uses controlled
+schema and config inputs. Reachability of the affected decoder remains uncertain.
 
 | Approved restricted temporary disposition | Required boundary or revisit condition |
 | --- | --- |
 | Affected component | GHSA-7589-6fvf-x4pw in Effect `3.20.0` bundled into Prisma CLI `7.10.1`. |
 | Current exposure | Developer-controlled configuration/schema and tooling; no project-owned affected TemplateLiteral validation or demonstrated external input path. Uncertain bundled reachability remains. |
-| Restrictions | Limit usage to reviewed development/verification operations; do not expose affected tooling or validators to registry users, agent users or untrusted inputs. Preserve credential isolation, strict lifecycle approvals and network-disabled verification. This acceptance does not authorize production deployment or suppression of future audit findings. |
-| Review deadline | Absolute deadline remains 2027-01-07. The required pre-Stage C reassessment and developer reaffirmation are complete; reassess again before hosted CI approval, or sooner on any trigger below. No deadline extension is granted. |
+| Restrictions | Use only reviewed, trusted source revisions. Exclude untrusted inputs and production use. Keep tooling inaccessible to registry and agent users. Preserve credential isolation and strict lifecycle approvals. Keep the disposable Docker runtime network-disabled. Apply the reviewed-input controls to network-enabled hosted CI. |
+| Review deadline | **7 January 2027**. Reassess earlier when an upstream fix or an exposure change occurs. The 15 December reaffirmation retains the original deadline. |
 | Upstream trigger | Reassess immediately when a supported stable upstream fix becomes available; inspect the replacement artifact and rerun generation, compilers, tests, engine checks and audits. |
 | Immediate reassessment | New reachability evidence/advisory, externally controlled input, exposed tooling/service, platform changes, or Prisma/Effect upgrades. |
 | Override removal | Remove the scoped Effect override when a supported parent supplies patched Effect natively and compatibility verification passes. |
-| Approval and gate | Decision owner: project developer. Explicit approval and reaffirmation date: 8 December 2026. Only the restricted bundled-Effect residual risk is temporarily accepted; the bundled vulnerability is not fixed. Developer approved Stage C/Checkpoint 1B.2 closure; hosted CI requires another reassessment and its own approval. |
+| Approval and gate | The project developer approved Stage C on 8 December and reaffirmed the restricted dependency-risk decision for the stated scope on 15 December 2026. The bundled vulnerability remains present. |
 
 ## Formal Docker acceptance and closure — Checkpoint 1B.2C.3
 
@@ -482,27 +489,21 @@ Effect `3.22.6` remains mitigated and cross-spawn `7.1.2` remediated. No support
 stable upstream Prisma remediation was identified during that reassessment.
 Bundled Effect `3.20.0` remains affected and complete reachability remains uncertain.
 The original restrictions, immediate reassessment triggers, override-removal rule
-and **7 January 2027** absolute deadline remain; reassess before hosted CI approval.
+and **7 January 2027** absolute deadline applied to the subsequent hosted review.
 
 Acceptance does not establish an independently fetched engine checksum, inspection
 of the exact success image's layers (the diagnostic was separate), or unmodified
 source for negative controls. Daemon-outage and externally forced host-termination
 behavior were not exercised. Container isolation is not an absolute security
 boundary. At closure, hosted CI was neither implemented nor verified. The next step
-was **Checkpoint 1B.3 — GitHub Actions implementation**, followed by 1B.4 hosted verification and
-1B.5 overall CI foundation acceptance; Checkpoint 2 and database work remain gated.
+was **Checkpoint 1B.3 — GitHub Actions implementation**, followed by the
+[hosted verification and acceptance record](#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5).
 
-## Checkpoint 1B — Planned CI foundation
+## Checkpoint 1B — CI foundation
 
-GitHub Actions on GitHub-hosted Linux is selected; Ubuntu WSL remains the local
-development environment. This checkpoint precedes Checkpoint 2. Stage A/B
-prerequisites are implemented and integrated; the initial CI workflow is implemented
-for review, not published or hosted-verified. [Checkpoint 1B.2 is closed](#formal-docker-acceptance-and-closure--checkpoint-1b2c3);
-Checkpoint 1B.3 implements GitHub Actions, 1B.4 verifies hosted execution, and 1B.5
-accepts the overall CI foundation. Verify remaining runner/runtime compatibility,
-usage allowances and fresh hosted generation rather than assuming local evidence
-proves them.
-[ci.yml](../.github/workflows/ci.yml) now exists; no hosted verification has occurred.
+GitHub Actions runs offline verification on GitHub-hosted Linux. Ubuntu WSL is
+the local development environment. Formal Docker acceptance for Checkpoint 1B.2
+and hosted evidence for Checkpoints 1B.4 and 1B.5 have separate records.
 
 Plan push and pull request runs using the committed lockfile and `npm ci`.
 Explicitly establish compatibility with Node `24.21.0`, npm `11.19.0`, and the
@@ -619,27 +620,19 @@ scrubber and cannot make malicious PR code trustworthy.
 
 #### Publication prerequisite and hosted acceptance
 
-The existing [restricted bundled-Effect acceptance](#targeted-dependency-security-remediation--checkpoint-1b2c2)
-allows reviewed development/verification inputs, not arbitrary untrusted PR
-configuration. Ordinary PRs execute proposed code; read-only tokens, ephemeral
-runners and strict dependency approvals do not resolve that exposure. **Before
-publication/enabling runs**, the developer must verify repository Actions access,
-visibility, contributor permissions and approval settings, and ensure initial push
-branches/PR merge inputs are developer-reviewed. Require review/approval of the
-complete proposed revision before any outside-contributor workflow executes;
-[GitHub's fork-run approval controls](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks)
-do not substitute for reviewing same-repository branch code. Do not approve an
-unreviewed rerun/update. If settings cannot enforce this restricted initial use,
-do not publish/enable the workflow without a new developer security decision.
-No settings or exception were changed here; the **7 January 2027** deadline and
-all reassessment triggers remain, including reassessment before hosted CI approval.
+The [restricted bundled-Effect acceptance](#targeted-dependency-security-remediation--checkpoint-1b2c2)
+requires reviewed, trusted source revisions. An ordinary PR can execute proposed
+code on a network-enabled runner even with read-only permissions and strict
+dependency approvals. The developer verifies Actions access, visibility,
+contributor permissions and approval settings before publication or execution.
+Review the complete revision before any same-repository push, proposed PR run,
+update or rerun. Review and approve the complete proposed revision before allowing
+an outside contributor's workflow to execute. Fork-run approval applies to fork
+events. See [GitHub's fork-run approval procedure](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks).
 
-Checkpoint 1B.4 must establish actual push/PR success, deliberate test/empty-discovery
-failure, invalid/missing artifact rejection, cancellation behavior, exact runner and
-toolchain compatibility, engine acquisition and seven-day artifact retrieval.
-Check Actions allowances, storage/retention limits and whether 15 minutes suffices
-on the real runner; no hosted outcome or sufficient billing allowance is assumed.
-Checkpoint 1B.5 still requires developer acceptance. No CI deployment is planned.
+If these restrictions cannot be met, pause publication and execution pending a
+new developer security decision. The **7 January 2027** review deadline and the
+earlier reassessment triggers apply.
 
 
 #### Local implementation verification — 9 December 2026
@@ -676,6 +669,166 @@ checks are not a complete workflow semantic validation or a GitHub-hosted run.
 Raw local logs/current report and preflight results are retained under ignored
 `apps/registry-api/.vitest/ci-implementation/` and `.vitest/offline.json` in that
 workspace. No fresh install, Docker acceptance, audit or hosted run was repeated.
+
+### Hosted CI verification and acceptance — Checkpoints 1B.4 and 1B.5
+
+The developer formally accepted the CI foundation and completed Checkpoint 1B.5
+on 15 December 2026 after confirming the remaining operational requirements.
+Phase A and Milestone 1 remain open. Checkpoint 2, Zod database safety guards
+and diagnostics, is the next implementation task.
+
+This acceptance record covers the six reviewed executions from
+9 December and the post-merge staging verification. All six reviewed runs used
+attempt 1. The feature push ran on `refs/heads/feat/ci-offline-verification`.
+The PR ran on `refs/pull/5/merge`. Controls R1–R4 were pushes to the same
+temporary remote ref identified under evidence preservation below.
+
+| Execution | GitHub run | Actual checkout | Observed result |
+| --- | --- | --- | --- |
+| Feature push (`push`) | [48296140253](https://github.com/palmarm/legal-registry-agent/actions/runs/48296140253) | `4239309c52a06af1916c1d9d2a55efde189e905b` | Success. 53 s job, 3.396 s registry command. Artifact `16281040492`. |
+| PR #5 (`pull_request`) | [48299889366](https://github.com/palmarm/legal-registry-agent/actions/runs/48299889366) | `1dfa3f20f2520f8d8f5de227422f207bced832f1` | Success. 58 s job, 4.197 s registry command. Artifact `16283395409`. |
+| R1 automatic cancellation (`push`) | [48314560898](https://github.com/palmarm/legal-registry-agent/actions/runs/48314560898) | `73fa9a1a30c76c3f6c973f3fd79a613ad077e605` | GitHub cancelled R1 when R2 queued in the same workflow/event/ref concurrency group, about 106 s into R1's 300 s readiness window. The cancellation annotation identifies the waiting request. Registry tests never started and no artifact was produced. |
+| R2 intentional assertion failure (`push`) | [48314917798](https://github.com/palmarm/legal-registry-agent/actions/runs/48314917798) | `ab75d188e624fef1c11730213de009d7bb499e6b` | 22 original assertions passed and one fictional assertion failed across three files, with zero skipped. Exit 1 skipped tooling. The artifact recheck and upload succeeded while the job stayed failed. Artifact `16291473158` retains the original failing report. |
+| R3 missing report (`push`) | [48315879336](https://github.com/palmarm/legal-registry-agent/actions/runs/48315879336) | `061fb5771ff605e36e8e22491755299e05b2f79f` | 22 tests passed and wrote a report, then the run-specific control deleted it immediately before the required-report read. The registry step failed validation with exit 1. No artifact recheck or upload ran. |
+| R4 empty discovery (`push`) | [48316434228](https://github.com/palmarm/legal-registry-agent/actions/runs/48316434228) | `40f5653b871b962fdf419eb423fe7adb724cdba6` | Both compiler checks passed and the control recorded `inventory=[]`. The discovery guard failed before `test:offline`. No report or artifact was published. |
+
+Both positive executions used standard hosted Ubuntu 24.04 image
+`20261129.29.1`, runner `2.338.2`, Linux x64, Node `24.21.0`, npm `11.19.0`,
+and Python `3.12.3` with working child subreaper support. The locked install ran
+only Prisma's preinstall and the engines package's postinstall. The engine
+checked-cache guard and fresh Prisma Client generation passed, followed by
+both `tsc --noEmit` checks. The registry passed all 22 tests across
+`development-config.test.ts` (15) and `infrastructure.test.ts` (7). Tooling
+passed 76 unit and 17 integration tests. Neither suite skipped tests. No
+development database configuration, credentials, connection, provisioning, or
+migration was used. Engine acquisition evidence comes from the checked-cache
+guard. The upstream checksum response was not independently retained.
+
+PR #5 reported feature head `4239309c52a06af1916c1d9d2a55efde189e905b`. The
+checkout log and artifact instead identify the synthetic merge commit listed
+above. Its parents were staging `0c352cea02126dbb66e92d32de9681137bf0773b` and
+the feature head, and its tree matched the feature tree. The independent review
+found the hosted evidence technically satisfactory and found no actionable
+patch defect. The four control diffs matched the prepared patches and changed
+only the intended file in each case. Source diffs and logs support the R3/R4
+rejection boundaries. The retained logs contain no inner exception traces for
+those controls. Malformed-report and upload-failure handling were reviewed
+through local guard evidence and workflow conditions. Hosted execution covered
+the specific controls above.
+
+#### Artifact integrity and staging integration
+
+The three original hosted artifact ZIPs were retrieved within their seven-day
+retention window. Each contained exactly `run.json` and `offline.json`.
+Independent review recomputed the archive SHA-256 values against the GitHub API
+digests and matched ZIP members to the retained extracted bytes. It also checked
+report hashes, run identities, timestamps, discovered files, and assertion
+counts. The positive original Windows downloads matched the retrieved ZIPs.
+The preserved records include `report-integrity.json`, `REPORT_SHA256SUMS`,
+`six-run-assessment.json`, `PR-merge-commit.json`, and the attempt-specific job
+records and logs.
+
+[PR #5](https://github.com/palmarm/legal-registry-agent/pull/5) merged into
+`staging` at `0729adc335c6450bad63c86cf13b7c6d6e26c386` on 15 December 2026.
+The integrated tree matches the reviewed feature and synthetic merge trees.
+The developer confirmed all post-merge checks passed. GitHub records and job
+`152516991184` corroborate that result for the
+[`staging` push run 49537335270](https://github.com/palmarm/legal-registry-agent/actions/runs/49537335270),
+attempt 1, whose checkout and report identify the staging merge revision.
+The locked install, fresh Prisma Client generation, both compiler checks, 22
+registry tests across the same two files, 76 unit and 17 integration tooling
+tests, evidence recheck, and upload all succeeded. No tests were skipped.
+The archived registry execution took 4.108 seconds.
+
+The developer's retained Downloads ZIP
+`offline-verification-49537335270-1-0729adc335c6450bad63c86cf13b7c6d6e26c386.zip`
+contains exactly `run.json` and `offline.json`. The 1,998-byte archive SHA-256
+`33013b2e1268d00a8ac69003079018a03d00599a58baa33b1dfbed6e765b498f` matches
+the API and upload log for artifact `16879010501`. Both ZIP members passed the
+archive CRC check. The computed report SHA-256
+`42916c66e0ce209e532f54da8516836df520c7d8493efaeac6498c7be5b10bdd` matches
+`run.json`, which records the run/attempt/SHA, matching suite inventory, exit 0,
+and all 22 tests passing. This post-merge ZIP is separate from the earlier
+preservation inventory.
+
+#### Focused Docker regression review
+
+The Dockerfile, lockfile, `/workspace` layout, runtime isolation and lifecycle
+were preserved. The shared helper accepted explicit workspace roots while
+keeping its Docker defaults, and the context overlay added three reviewed
+entries. The review replayed a retained real Docker report through both
+validators, which matched its hash and 22 passing tests. Both rejected stale,
+empty and out-of-root variants. The existing generated client passed a
+structural check, and hosted tooling covered mocked Docker context and lifecycle
+behavior. The real-daemon record covers its historical revision. The focused
+review did not include a fresh Docker build, daemon run, or Docker-side client
+generation. See the [formal Docker record](#formal-docker-acceptance-and-closure--checkpoint-1b2c3).
+
+#### Evidence preservation and cleanup
+
+The primary worktree's ignored
+`apps/registry-api/.vitest/hosted-ci-acceptance/2026-12-15/` holds both complete
+trees, `hosted-assessment-2026-12-15/` and
+`hosted-negative-controls-preparation/`. The preserved 272 files total
+1,238,711 bytes. Independently computed source and destination SHA-256 values,
+relative paths, counts and sizes agreed. The unchanged inventories and
+`relocation-manifest.json` record the mapping and checks. Historical absolute
+paths are indexed in that manifest. The copied evidence remains readable without
+the disposable worktree. Raw archives, logs, reports and control fixtures are
+kept outside source control.
+
+The intended control branch was `test/ci-hosted-negative-controls`. The actual
+destination
+`refs/heads/test/ci-hosted-negative-controlsCONTROL_REF=refs/heads/test/ci-hosted-negative-controls`
+was an unintended publication deviation. The developer confirmed on
+15 December 2026 that this destination was outside the publication authorization.
+Local Git shows the disposable
+worktree and control branch removed. A live remote ref listing confirms both
+control branch names are absent. The merged feature branch is also absent
+locally and remotely. Local and remote `main` still point to `052aff3` and
+`staging` to `0729adc`. The implementation remains in staging and none of the
+control fixtures were integrated.
+
+#### Hosted security and operations
+
+Independent verification established that the repository was public and the
+six jobs used the standard hosted runner. Their effective token permissions
+were `Contents: read` and `Metadata: read`. Checkout did not persist credentials.
+The reviewed workflow configured no project-secret injection, write permission,
+OIDC or deployment, and the reviewed logs and selected evidence showed no
+credential disclosure. The three pinned action commits matched the runner logs
+and upstream action manifests. See the [workflow](../.github/workflows/ci.yml).
+
+The successful jobs fit the 15-minute timeout. The three original uploaded
+archives totaled 6,338 bytes and the workflow used no package-manager cache.
+Standard hosted compute for public repositories is free under
+[GitHub's Actions billing terms](https://docs.github.com/en/billing/concepts/product-billing/github-actions).
+The developer confirmed on 15 December 2026 that no outstanding GitHub storage,
+billing or budget concerns affect current CI usage.
+
+On 15 December 2026, the developer explicitly confirmed that the tightened
+GitHub Actions security settings had been applied and verified and that the
+developer is the only person with write and administrative repository access.
+The developer also confirmed all remaining operational acceptance requirements.
+These are developer-confirmed facts. Independent technical verification is
+recorded above from source, run records and retained artifacts.
+
+The repository restrictions were strengthened on 15 December, after the six
+original executions. Their enforcement during those earlier runs remains
+unconfirmed. The dated run records establish the workflow controls used by those
+runs. The developer requires complete source revisions to be reviewed before
+publication, workflow approval or rerun, including proposed PR revisions and
+updates.
+
+The developer confirmed on 15 December that the original feature push, PR #5,
+and all four negative-control source revisions had been reviewed and authorized
+before publication. This confirmation covers the source revisions listed
+above. The malformed remote destination was unintended and outside that
+authorization. The historical run metadata identifies the owner as the actor.
+The developer reaffirmed the restricted dependency-risk acceptance under the
+existing conditions through the unchanged 7 January 2027 review deadline.
+See the
+[dependency-risk decision](#targeted-dependency-security-remediation--checkpoint-1b2c2).
 
 ### Fresh-checkout generation assessment
 
@@ -930,8 +1083,8 @@ isolation shares the host kernel and is not an absolute security boundary.
 verified the committed revision from its controlled context, fresh build/runtime,
 current evidence/security settings and actual failure, cancellation, missing-report
 and cleanup paths. Historical smoke snapshots and mocked tests remain separate
-evidence. GitHub Actions implementation (1B.3), hosted verification (1B.4), overall
-CI foundation acceptance (1B.5) and M1 acceptance remain pending.
+evidence. The [hosted CI record](#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5)
+covers the GitHub Actions execution. M1 database acceptance remains pending.
 
 ### Historical Stage B execution and correction evidence
 
@@ -1171,10 +1324,9 @@ from existing; identify that failure rather than uploading stale output or
 claiming skipped tests passed. Verify actual push/PR success and controlled
 failure paths, recording commands, files, counts, versions, artifacts, and limits.
 
-Verify repository Actions availability, visibility/plan usage allowances,
-compute/storage limits, and runner compatibility before implementation; do not
-assume free or sufficient capacity. Set appropriate job timeouts and artifact
-retention after that assessment. CI does not add continuous deployment or hosting.
+When repository visibility, runner selection or artifact policy changes, review
+Actions availability, compute/storage limits, timeout and retention against
+the new conditions. CI covers verification.
 
 ## Checkpoint 2 — Planned test-target contract
 

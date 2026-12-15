@@ -109,20 +109,18 @@ background; compatibility with this repository still requires local execution.
 
 ## Verification architecture and CI decisions
 
-**Approved, not yet implemented:** Use GitHub Actions with GitHub-hosted Linux
-runners initially, retaining Ubuntu WSL locally. Begin CI in M1 Phase A
-Checkpoint 1B, after the completed testing infrastructure checkpoint and before
-Checkpoint 2. Expand verification alongside each feature rather than waiting
-until M3. Local checks remain required. This is continuous integration only;
-deployment and application hosting are outside this decision.
+GitHub Actions uses GitHub-hosted Linux runners, with Ubuntu WSL for local work.
+The initial workflow landed in M1 Phase A Checkpoint 1B and was verified on
+`staging` after PR #5. Expand verification alongside each feature and keep local
+checks. This decision covers continuous integration.
 
 Initial CI checks are offline: lockfile-based installation under the existing
 dependency-script restrictions, assessed fresh-checkout Prisma generation, type
 checks, tests, and machine-readable results. Use minimal workflow permissions and
 reviewed actions pinned to immutable full commit SHAs. Do not supply development
 database credentials or provision/connect/migrate a database in Checkpoint 1B.
-Operational acceptance and unresolved generation questions are owned by
-[the testing plan](testing.md#checkpoint-1b--planned-ci-foundation).
+Operational acceptance and generation evidence are recorded in the
+[CI testing guide](testing.md#checkpoint-1b--ci-foundation).
 
 Later database testing uses one Docker-managed isolated PostgreSQL lifecycle
 implementation locally and in CI, with separate run-owned resources in each

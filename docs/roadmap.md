@@ -29,11 +29,14 @@ CLI. An authorized registry user can ask a read-only briefing agent:
   and developer closure/security reaffirmation on 8 December 2026. Recorded
   acceptance results: 22 registry tests, 74 tooling tests and both compiler checks
   passed; bundled Effect remains under restricted temporary acceptance.
-- **Current work:** Checkpoint 1B.3 offline workflow implemented for review, with
-  local verification recorded in the testing guide. Publication is gated on
-  reviewed-input security controls. Next are 1B.4 hosted CI verification and
-  1B.5 CI foundation acceptance. Checkpoint 2's Zod guards and PostgreSQL migration
-  execution/enforcement work remain pending.
+- **CI foundation:** PR #5 integrated the offline workflow into `staging` at
+  `0729adc`. Hosted verification and the post-merge staging check passed. The
+  [15 December 2026 acceptance record](testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5)
+  records formal completion of Checkpoint 1B.5 following developer confirmation
+  of the operational requirements and security restrictions.
+- **Next implementation task:** Checkpoint 2, Zod database safety guards and
+  secret-safe diagnostics. Disposable PostgreSQL provisioning, migration
+  execution, and SQL constraint enforcement remain pending in M1.
 
 A demonstrably correct answer identifies the represented client and parties,
 distinguishes a held court session from a scheduled hearing, and cites exact
@@ -105,18 +108,18 @@ through PR #3 at `b41a11f5e3169d6e10b16c19d57394bccd862c57`. Formal Stage C
 (1B.2C.3) accepted that exact revision on 8 December 2026; independent review was
 satisfactory and the developer approved Checkpoint 1B.2 closure. Full/production
 audits at acceptance returned zero findings, while bundled Effect remains affected
-under the restricted acceptance reaffirmed by the developer. Reassess before hosted
-CI approval or on an existing trigger, with the unchanged 7 January 2027 deadline.
+under the restricted acceptance reaffirmed by the developer. The 15 December
+reassessment and reaffirmation include reviewed hosted CI. Reassess by
+7 January 2027 or earlier on an existing trigger.
 See the [formal acceptance record](testing.md#formal-docker-acceptance-and-closure--checkpoint-1b2c3)
 for runs, evidence and limitations.
 
-**Checkpoint 1B.3 is implemented for review, not hosted-verified.** Resolve the
-publication prerequisites in the [CI testing guide](testing.md#initial-offline-workflow--checkpoint-1b3)
-before authorized publication and Checkpoint 1B.4. Hosted CI verification
-(1B.4) and CI foundation acceptance (1B.5) remain outstanding before Checkpoint 2.
-Provisioning/migrations remain Phase B work after offline guards pass. The 1B.3
-implementation ran local compiler, registry and tooling checks; no audit, Docker,
-hosted CI or database operations were performed.
+Checkpoint 1B.3 integrated in PR #5. Checkpoint 1B.4 verified the initial
+hosted workflow, and the Checkpoint 1B.5 acceptance record documents the
+post-merge staging run, evidence preservation and reviewed-input restriction.
+Checkpoint 2 is next. Phase B provisioning and migrations follow verified
+offline guards. See the
+[hosted acceptance evidence](testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5).
 
 ## Architecture and evidence boundaries
 
@@ -154,8 +157,8 @@ origin commit and object paths for auditability; that commit is included in the
 integrated baseline. Committed migration evidence does not establish PostgreSQL
 execution or constraint enforcement. Stage A/B generation and preliminary smoke
 evidence alone do not establish final-source Docker acceptance or hosted compatibility.
-Formal exact-revision acceptance is recorded separately in the testing guide;
-hosted compatibility remains unverified.
+The testing guide records formal Docker acceptance and hosted compatibility
+for their respective revisions and environments.
 
 ## Delivery milestones
 
@@ -329,15 +332,14 @@ git show d7c473b:apps/registry-api/prisma/migrations/migration_lock.toml
 
 The selected test architecture is Vitest, the installed Prisma Migrate CLI,
 the existing `pg` driver, and a dedicated temporary PostgreSQL instance per run.
-Selection is complete; Phase A Checkpoint 1 and Stage A/B prerequisites are
-implemented with recorded local verification. Remaining CI foundation acceptance,
-Checkpoint 2, and database execution are pending.
+Selection is complete. Phase A Checkpoint 1 and Stage A/B prerequisites have
+recorded local verification. Checkpoint 2 and database execution are pending.
 
 #### Phase A — Tooling, early CI, and offline guards
 
-Order: completed Checkpoint 1 → in-progress Checkpoint 1B → pending Checkpoint 2.
-Only the stated implemented/reviewed outcomes below are checked. Hosted CI and
-Zod runtime validation are approved directions, not implemented capabilities.
+Checkpoint 1 and the initial hosted CI implementation are complete.
+Checkpoint 2, Zod runtime validation and offline safety checks, is pending.
+Phase A remains open until those checks pass.
 
 ##### Checkpoint 1 — Testing infrastructure (completed)
 
@@ -359,7 +361,7 @@ Zod runtime validation are approved directions, not implemented capabilities.
   session results, not a new run or CI evidence; restricted sandbox output suppression
   remains documented in [testing limitations](testing.md#what-the-infrastructure-tests-establish).
 
-##### Checkpoint 1B — Continuous Integration Foundation (in progress)
+##### Checkpoint 1B — Continuous Integration Foundation (complete)
 
 **Dependencies:** Checkpoint 1 and the reviewed CI design; completed Stage A/B
 prerequisites and formal Docker acceptance below do not satisfy hosted acceptance.
@@ -410,8 +412,8 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
   `7.1.2` and separately resolved Effect `3.22.6`; preserve Prisma `7.10.1` and
   lifecycle approvals. Acceptance audits exited zero with zero findings, not clearance
   of bundled Effect. Developer reaffirmed its restricted temporary acceptance on
-  8 December 2026; reassess before hosted CI approval, by 7 January 2027 or sooner
-  on a trigger. The bundled vulnerability is not fixed.
+  8 December 2026 and reaffirmed the reviewed hosted scope on 15 December.
+  The bundled vulnerability remains. Review by 7 January 2027 or sooner on a trigger.
 - [x] **1B.2C.3 — Formal Docker acceptance:** Exact committed revision
   `b41a11f5e3169d6e10b16c19d57394bccd862c57`, all 51 source hashes matching,
   fresh pull/no-cache build, actual runtime security inspection, generation,
@@ -423,17 +425,15 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
   approved closure and the Stage C security reaffirmation on 8 December 2026.
   Review of retained evidence is not an independent rerun.
 
-**Checkpoint 1B.3 — GitHub Actions implementation (implemented for review):**
+**Checkpoint 1B.3 — GitHub Actions implementation (integrated in PR #5):**
 
-- [ ] Assess hosted Linux image/tool compatibility, repository Actions availability,
-  usage allowances, artifact retention/cost, and explicit Node `24.21.0` / npm
-  `11.19.0` compatibility. Record actual versions and runner image information.
+- [x] **Verified in hosted runs:** Record runner and image versions, Node `24.21.0`
+  and npm `11.19.0` compatibility, timed execution, artifact retrieval and the
+  public-repository standard compute allowance. Account-level storage and budget
+  details are tracked separately from observed usage.
 - [x] **Implemented:** Add [push/PR offline verification](../.github/workflows/ci.yml)
   with verified official action SHA pins, read-only permissions, event/ref concurrency
   and cancellation. No privileged execution or deployment.
-- [ ] Before publication, verify that only developer-reviewed inputs execute under
-  the restricted bundled-Effect disposition; review contributor/Actions approval
-  settings and the full proposed revision. Read-only permissions alone are insufficient.
 - [x] **Implemented:** Configure locked installation with `npm ci`, explicit runtime
   setup, and the existing lifecycle-script restrictions; inspect any script needs
   without broadly enabling scripts or applying unrelated dependency fixes.
@@ -445,33 +445,43 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
   Missing expected tests, install/generation/type/test errors, and required artifact
   failures must not yield a green workflow.
 
-**Checkpoint 1B.4 — Hosted CI verification (after 1B.3):**
+**Checkpoint 1B.4 — Hosted CI verification (complete):**
 
-- [ ] Verify fresh hosted-runner installation and generation using the implemented
-  generation-only path without development credentials, connection, or migration.
-  The development config still loads `.env`; it is not the CI generation path.
-- [ ] Verify actual push and PR runs and controlled failure behavior; record commands,
-  executed files, totals/passed/failed/skipped, runtime, artifacts, and limitations.
-  CI must have no development DB credentials, connections, provisioning, or migrations.
+- [x] **Execution verified:** Fresh locked installation, credential-free Prisma
+  generation, both compiler checks, 22 registry tests across two files, and
+  76 unit plus 17 integration tooling tests passed on the feature push and PR.
+- [x] **Execution verified:** Automatic concurrency cancellation, valid failing
+  diagnostic upload, missing-report rejection, and empty-discovery rejection.
+  Independent review verified archive/report checksums, the PR merge revision and
+  focused Docker regression evidence.
 
-**Checkpoint 1B.5 — CI foundation acceptance (after 1B.4):**
+**Checkpoint 1B.5 — CI foundation acceptance (complete, 15 December 2026):**
 
-- [ ] Reassess bundled-Effect risk before hosted CI approval under the existing
-  restrictions/deadline; obtain the required developer decision.
-- [ ] Review hosted success/failure evidence against every acceptance requirement
-  below and obtain developer approval for the overall CI foundation.
+- [x] **Reviewed and reaffirmed:** The developer accepted the residual bundled-Effect
+  risk for local development, disposable Docker verification, and reviewed hosted
+  CI under the existing restrictions and 7 January 2027 review deadline.
+- [x] **Acceptance evidence recorded:** The successful staging push after PR #5,
+  preserved hosted evidence, and confirmed worktree and branch cleanup are recorded
+  alongside the publication deviation and security boundaries.
+- [x] **Developer-confirmed operational controls:** Sole write/admin access,
+  tightened and verified Actions settings, sufficient current storage/billing
+  allowances, and complete source review before publication, workflow approval
+  or rerun. Original source revisions were reviewed and authorized. The malformed
+  destination was unintended. The 15 December tightening postdates the six
+  original runs.
 
-The workflow is implemented, not published or hosted-verified. Unchecked 1B.3–5
-items and the acceptance gate below retain all outstanding CI requirements.
-Closing 1B.2 completes neither Checkpoint 1B nor M1.
+Checkpoint 2, Zod database safety guards and diagnostics, is next. Phase A and
+Milestone 1 remain open for database safety validation, diagnostics, disposable
+provisioning, migration execution, and SQL constraint enforcement.
 
 **Acceptance:** Fresh-checkout install, assessed client generation, both type checks,
 and all expected offline tests pass in actual push/PR runs; current JSON artifacts
 are retained and deliberate assertion/empty-discovery failures fail verification.
 Setup failures cannot be mistaken for missing-test success. Permissions, action
 pins, lifecycle restrictions, allowances, and runner compatibility are reviewed.
-No successful hosted run is claimed until it executes. Details and the generation
-risk are in [the CI testing plan](testing.md#checkpoint-1b--planned-ci-foundation).
+Keep hosted executions within the reviewed-input publication controls. See the
+[hosted acceptance record](testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5)
+for the checked outcomes and remaining evidence limits.
 
 ##### Checkpoint 2 — Zod test-target contract and offline guards (planned)
 
@@ -944,11 +954,8 @@ the implementation, commands, verification, unresolved limits, and resume point.
   CLI/MCP, and permission/membership policy for creating a matter.
 - Choose the MCP transport and agent runtime/model, including local operational
   configuration and how repeatable evaluations record runtime changes.
-- Verify hosted Linux compatibility, usage allowances, workflow permissions/action
-  pins/artifact policy and credential-free generation as Checkpoint 1B completes.
-  Reassess the restricted bundled-Effect risk before hosted CI approval or sooner
-  on a trigger; the absolute 7 January 2027 deadline remains. Stage C is closed,
-  not a pending decision.
+- Reassess the restricted bundled-Effect risk by 7 January 2027 or earlier if
+  upstream remediation or exposure changes.
 - Assess Zod compatibility, existing dependency copies, exact version, audits,
   lifecycle scripts, and lockfile before Checkpoint 2 installation. Finalize the
   literal run-derived name templates and UUID normalization in its contract.
