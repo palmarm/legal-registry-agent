@@ -11,7 +11,8 @@ export function sourceProject(root) {
   assert.equal(archive.status, 0);
   assert.equal(spawnSync("tar", ["-xf", "-", "-C", root], { input: archive.stdout }).status, 0);
   symlinkSync(join(project, ".git"), join(root, ".git"));
-  const files = ["Dockerfile.verify", ".dockerignore", ".npmrc", "package.json", "README.md",
+  const files = [".github/workflows/ci.yml", "scripts/verify-ci.mjs", "docs/roadmap.md",
+    "Dockerfile.verify", ".dockerignore", ".npmrc", "package.json", "README.md",
     "scripts/verify-container.mjs", "scripts/verify-docker.mjs", "docs/testing.md", "docs/development-setup.md"];
   function tests(path) {
     for (const entry of readdirSync(join(project, path), { withFileTypes: true })) {

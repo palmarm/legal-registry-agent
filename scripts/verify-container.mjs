@@ -141,7 +141,7 @@ export function discoverSuites(project = process.cwd()) {
 
 // Vitest 5 counts file tasks AND nested describe suites in suite aggregates.
 // Empty/duplicate-named describe blocks are not reconstructible from JSON assertions.
-export function inspectReport(report, startedAt, finishedAt, expected) {
+export function inspectReport(report, startedAt, finishedAt, expected, workspace = "/workspace/apps/registry-api") {
   assert(Number.isFinite(report.startTime) && report.startTime >= startedAt && report.startTime <= finishedAt,
     "Missing or stale test execution timestamp.");
   for (const key of ["numTotalTests", "numPassedTests", "numFailedTests", "numPendingTests", "numTodoTests",
@@ -149,7 +149,7 @@ export function inspectReport(report, startedAt, finishedAt, expected) {
     assert(Number.isInteger(report[key]) && report[key] >= 0, "Invalid report totals.");
   }
   assert(typeof report.success === "boolean" && Array.isArray(report.testResults), "Malformed report.");
-  assert.deepEqual(normalizeSuites(report.testResults.map(file => file.name)), normalizeSuites(expected),
+  assert.deepEqual(normalizeSuites(report.testResults.map(file => file.name), workspace), normalizeSuites(expected, workspace),
     "Reported suites differ from independent discovery.");
   let minimumSuites = 0;
   const cases = report.testResults.flatMap(file => {
@@ -186,14 +186,14 @@ export function inspectReport(report, startedAt, finishedAt, expected) {
   };
 }
 
-function verifyGenerated(startedAt) {
-  const directory = "/workspace/apps/registry-api/src/generated/prisma";
+export function verifyGenerated(startedAt, project = "/workspace") {
+  const directory = resolve(project, "apps/registry-api/src/generated/prisma");
   const entries = ["client.ts", "browser.ts", "enums.ts", "models.ts", "internal/class.ts"];
   for (const entry of entries) {
     const info = statSync(`${directory}/${entry}`);
     assert(info.isFile() && info.size > 0 && info.mtimeMs >= startedAt, "Missing or stale generated entry point.");
   }
-  const schema = readFileSync("apps/registry-api/prisma/schema.prisma", "utf8");
+  const schema = readFileSync(resolve(project, "apps/registry-api/prisma/schema.prisma"), "utf8");
   const models = [...schema.matchAll(/^model (\w+) \{/gm)].map(match => match[1]);
   assert(models.length > 0, "Schema has no models.");
   const client = readFileSync(`${directory}/client.ts`, "utf8");

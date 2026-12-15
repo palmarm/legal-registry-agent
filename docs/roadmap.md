@@ -22,15 +22,18 @@ CLI. An authorized registry user can ask a read-only briefing agent:
 - **Recorded verification:** 74 tooling tests, 22 registry offline tests, and both
   compiler checks passed in earlier execution. Final independent review closed
   the empty-suite P2 using retained evidence/source consistency; fresh subprocess
-  probes were blocked by EPERM. These are not new runs by this documentation task.
+  probes were blocked by EPERM. These remain historical review results; current
+  1B.3 local checks are recorded separately in the testing guide.
 - **Checkpoint 1B.2 closed:** Dependency assessment/remediation and exact-revision
   formal Docker acceptance at `b41a11f` passed, with independent acceptance review
   and developer closure/security reaffirmation on 8 December 2026. Recorded
   acceptance results: 22 registry tests, 74 tooling tests and both compiler checks
   passed; bundled Effect remains under restricted temporary acceptance.
-- **Next work:** Checkpoint 1B.3 — GitHub Actions implementation, followed by 1B.4
-  hosted CI verification and 1B.5 CI foundation acceptance. Checkpoint 2's Zod
-  guards and PostgreSQL migration execution/enforcement work remain pending.
+- **Current work:** Checkpoint 1B.3 offline workflow implemented for review, with
+  local verification recorded in the testing guide. Publication is gated on
+  reviewed-input security controls. Next are 1B.4 hosted CI verification and
+  1B.5 CI foundation acceptance. Checkpoint 2's Zod guards and PostgreSQL migration
+  execution/enforcement work remain pending.
 
 A demonstrably correct answer identifies the represented client and parties,
 distinguishes a held court session from a scheduled hearing, and cites exact
@@ -107,10 +110,13 @@ CI approval or on an existing trigger, with the unchanged 7 January 2027 deadlin
 See the [formal acceptance record](testing.md#formal-docker-acceptance-and-closure--checkpoint-1b2c3)
 for runs, evidence and limitations.
 
-**Resume at Checkpoint 1B.3 — GitHub Actions implementation.** Hosted CI verification
+**Checkpoint 1B.3 is implemented for review, not hosted-verified.** Resolve the
+publication prerequisites in the [CI testing guide](testing.md#initial-offline-workflow--checkpoint-1b3)
+before authorized publication and Checkpoint 1B.4. Hosted CI verification
 (1B.4) and CI foundation acceptance (1B.5) remain outstanding before Checkpoint 2.
-Provisioning/migrations remain Phase B work after offline guards pass. No tests,
-audits, Docker, hosted CI or database operations ran for this documentation update.
+Provisioning/migrations remain Phase B work after offline guards pass. The 1B.3
+implementation ran local compiler, registry and tooling checks; no audit, Docker,
+hosted CI or database operations were performed.
 
 ## Architecture and evidence boundaries
 
@@ -141,7 +147,8 @@ Status distinguishes implemented artifacts, static review, and verified
 execution. A manifest is evidence of declared dependencies, not a running
 service; Prisma validation is not proof of PostgreSQL enforcement. Earlier
 session checks are identified below, but committed automated run reports do not
-yet exist. This documentation update performs no runtime or database verification.
+yet exist. Local checks and retained Docker evidence remain distinct from
+hosted execution and database verification.
 Evidence links identify tracked implementation files. M1 retains the migration's
 origin commit and object paths for auditability; that commit is included in the
 integrated baseline. Committed migration evidence does not establish PostgreSQL
@@ -164,8 +171,9 @@ No continuous deployment or hosting milestone is introduced.
 A checked item records only its stated outcome: **implemented**, **statically
 reviewed**, or **verified by execution**. These are not interchangeable.
 Historical execution items below rely on the earlier session results identified
-in the existing roadmap; they were not rerun for this documentation update, and
-committed automated reports do not yet exist. Nearby code links identify the
+in the existing roadmap; their original checkpoint context remains authoritative.
+The 1B.3 record separately identifies current local checks; committed automated
+reports do not yet exist. Nearby code links identify the
 implementation or command, not an additional claim that its behavior was tested.
 Unchecked items require their own implementation or verification evidence.
 Requested handovers are conditional reporting tasks, not additional gates that
@@ -415,20 +423,24 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
   approved closure and the Stage C security reaffirmation on 8 December 2026.
   Review of retained evidence is not an independent rerun.
 
-**Checkpoint 1B.3 — GitHub Actions implementation (next):**
+**Checkpoint 1B.3 — GitHub Actions implementation (implemented for review):**
 
 - [ ] Assess hosted Linux image/tool compatibility, repository Actions availability,
   usage allowances, artifact retention/cost, and explicit Node `24.21.0` / npm
   `11.19.0` compatibility. Record actual versions and runner image information.
-- [ ] Plan and implement push and pull request verification with trusted actions
-  reviewed and pinned to full immutable commit SHAs, minimal permissions, and safe
-  treatment of untrusted PR code. No privileged execution of PR code or deployment.
-- [ ] Install reproducibly from the committed lockfile with `npm ci`, explicit runtime
+- [x] **Implemented:** Add [push/PR offline verification](../.github/workflows/ci.yml)
+  with verified official action SHA pins, read-only permissions, event/ref concurrency
+  and cancellation. No privileged execution or deployment.
+- [ ] Before publication, verify that only developer-reviewed inputs execute under
+  the restricted bundled-Effect disposition; review contributor/Actions approval
+  settings and the full proposed revision. Read-only permissions alone are insufficient.
+- [x] **Implemented:** Configure locked installation with `npm ci`, explicit runtime
   setup, and the existing lifecycle-script restrictions; inspect any script needs
   without broadly enabling scripts or applying unrelated dependency fixes.
-- [ ] Generate the ignored Prisma client through the assessed offline path, then run
+- [x] **Implemented:** Configure fresh generation through the assessed offline path, then run
   application/test type checks and `test:offline` using the existing local commands.
-- [ ] Retain machine-readable reports for the current run, including test failures;
+- [x] **Implemented:** Validate and select current-run machine-readable reports for upload,
+  including valid test failures; seven-day retention and required upload failure propagation;
   distinguish missing reports caused by failed setup from successful verification.
   Missing expected tests, install/generation/type/test errors, and required artifact
   failures must not yield a green workflow.
@@ -449,9 +461,9 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
 - [ ] Review hosted success/failure evidence against every acceptance requirement
   below and obtain developer approval for the overall CI foundation.
 
-No workflow exists yet. All original CI requirements remain in the unchecked
-1B.3–5 items and acceptance gate below. Closing 1B.2 completes neither
-Checkpoint 1B nor M1.
+The workflow is implemented, not published or hosted-verified. Unchecked 1B.3–5
+items and the acceptance gate below retain all outstanding CI requirements.
+Closing 1B.2 completes neither Checkpoint 1B nor M1.
 
 **Acceptance:** Fresh-checkout install, assessed client generation, both type checks,
 and all expected offline tests pass in actual push/PR runs; current JSON artifacts

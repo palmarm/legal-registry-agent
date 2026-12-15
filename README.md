@@ -80,7 +80,7 @@ rather than a second version list here.
 | MCP TypeScript SDK | MCP workspace dependency declared and locally installed as `@modelcontextprotocol/server`; server and tools remain planned. |
 | Vitest and Vite | Installed development dependencies supporting the implemented offline infrastructure suite and reporting. |
 | Zod | Approved runtime-validation strategy; component-owned schemas and direct version selection remain pending. An existing transitive dependency is not an implemented project validation layer. |
-| GitHub Actions | Approved CI platform with GitHub-hosted Linux initially; no workflow or hosted verification yet. |
+| GitHub Actions | Initial offline workflow implemented for GitHub-hosted Linux; review/publication prerequisites and hosted verification remain pending. |
 
 ## Engineering principles
 
@@ -208,10 +208,10 @@ passing file wrappers and skipped/TODO-only files. Linux process tests require
 additional prerequisites described in [testing details](docs/testing.md#tooling-regression-tests).
 Tooling tests require neither a Docker daemon nor PostgreSQL.
 
-Stage B verification infrastructure is integrated through PR #1. Formal Docker
-Stage C acceptance of the final source remains outstanding. GitHub Actions is
-approved but unimplemented; hosted verification and the overall CI foundation
-remain pending before Checkpoint 2's Zod guards. Database verification joins CI
+Stage B infrastructure and formal Docker acceptance are complete. The initial
+GitHub Actions offline workflow is implemented for review; publication prerequisites,
+hosted verification and overall CI foundation acceptance remain pending before
+Checkpoint 2's Zod guards. Database verification joins CI
 in later M1 phases. See [verification boundaries](docs/testing.md).
 
 ## Development status
@@ -220,8 +220,8 @@ in later M1 phases. See [verification boundaries](docs/testing.md).
 | --- | --- |
 | Foundations | npm workspaces, runtime configuration, development PostgreSQL configuration, and Prisma tooling established; earlier connectivity checks recorded. |
 | Matter model | Nine Prisma models and an initial SQL migration exist. SQL is prepared and statically reviewed; fresh migration application and database enforcement are unverified. |
-| Local verification | Credential-free Prisma generation, native npm lifecycle approvals, isolated verification infrastructure and permanent tooling regressions are integrated. Local tests and compiler checks have recorded passing results; integration does not establish formal acceptance. |
-| Remaining CI foundation | Dependency-security assessment and approved remediation where necessary, formal Docker Stage C acceptance, GitHub Actions implementation and hosted verification remain outstanding. |
+| Local verification | Credential-free Prisma generation, native npm lifecycle approvals, isolated verification infrastructure and permanent tooling regressions are integrated. Local tests, compiler checks and formal Docker acceptance have recorded passing results; hosted execution remains unverified. |
+| Remaining CI foundation | Offline workflow implemented for review; reviewed-input security prerequisites, hosted verification and overall CI foundation acceptance remain outstanding. Bundled Effect remains under restricted temporary acceptance. |
 | Later implementation | Checkpoint 2 Zod guards, isolated database migration/enforcement verification, and subsequent application milestones remain pending. |
 | Application workflow | Backend endpoints/authorization, CLI operations, MCP server/tools, and briefing agent/evaluations remain planned. No complete product demonstration has run. |
 
@@ -239,7 +239,7 @@ verification.
   branch/review/integration lifecycle, documentation ownership, and requested handovers.
 - [Development setup](docs/development-setup.md): prerequisites, private configuration,
   database setup, Prisma tooling, and troubleshooting.
-- [Testing](docs/testing.md): commands, infrastructure evidence, planned CI,
+- [Testing](docs/testing.md): commands, infrastructure evidence, offline CI,
   database safety policy, and verification limitations.
 - [Legal AI research references](docs/research/legal-ai-references.md): research
   objectives, adoption criteria, and reusable findings/decision template.

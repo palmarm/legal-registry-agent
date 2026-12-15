@@ -12,6 +12,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const changes = new Set([
   "Dockerfile.verify", ".dockerignore", "scripts/verify-container.mjs", "scripts/verify-docker.mjs",
   "docs/development-setup.md", "docs/testing.md", "README.md", "package.json", ".npmrc",
+  ".github/workflows/ci.yml", "scripts/verify-ci.mjs", "docs/roadmap.md",
   "scripts/test/run.mjs",
   "scripts/test/unit/verify-container.test.mjs", "scripts/test/unit/verify-docker.test.mjs",
   "scripts/test/integration/process-lifecycle.test.mjs", "scripts/test/integration/npm-policy.test.mjs",
