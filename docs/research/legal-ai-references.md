@@ -58,10 +58,10 @@ not additional delivery milestones or prerequisites.
 
 Continuous local testing begins with M1 Phase A and accompanies each feature.
 Checkpoint 1 and Stage A/B verification prerequisites are integrated into
-`staging` at `a4673fe` through PR #1. Formal Docker Stage C acceptance and hosted
-CI remain outstanding; the [roadmap](../roadmap.md) owns the complete status,
-including dependency-security assessment. GitHub Actions foundation remains at
-Checkpoint 1B before Checkpoint 2 and expands with each phase/milestone.
+`staging` at `a4673fe` through PR #1. The
+[roadmap](../roadmap.md) tracks formal Docker Stage C, hosted CI verification, and
+dependency-security acceptance. The GitHub Actions foundation expands with each
+phase and milestone.
 Zod is the approved runtime-validation technology, with
 component-owned schemas and a version still to assess; it was not selected from
 these external references. See [architecture decisions](../architecture.md#runtime-validation-and-schema-ownership)
