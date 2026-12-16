@@ -11,7 +11,7 @@
     "typecheck": "tsc --project tsconfig.json --noEmit",
     "typecheck:test": "tsc --project tsconfig.test.json --noEmit",
     "test:offline": "vitest run --config vitest.config.ts",
-    "test:database": "vitest run --config vitest.database.config.ts"
+    "test:database": "env -i PATH=\"$PATH\" vitest run --config vitest.database.config.ts"
   },
   "dependencies": {
     "@nestjs/common": "12.6.0",

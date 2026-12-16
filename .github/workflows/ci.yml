@@ -64,6 +64,22 @@ jobs:
       - name: Run tooling regression tests
         run: npm run test:tooling
 
+      - name: Verify disposable PostgreSQL migrations
+        id: database
+        env:
+          DATABASE_REPORT_DIR: ${{ runner.temp }}/registry-db-${{ github.run_id }}-${{ github.run_attempt }}
+        run: |
+          mkdir -- "$DATABASE_REPORT_DIR"
+          docker --host unix:///var/run/docker.sock pull postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+          status=0
+          npm run test:database --workspace @legal-registry/registry-api -- --outputFile.json="$DATABASE_REPORT_DIR/database.json" || status=$?
+          if test -s "$DATABASE_REPORT_DIR/database.json"; then
+            echo 'report=created' >> "$GITHUB_OUTPUT"
+          elif test "$status" -eq 0; then
+            exit 1
+          fi
+          exit "$status"
+
       - name: Recheck selected artifact identity, integrity and completeness
         id: evidence
         if: ${{ !cancelled() && steps.offline.outputs.evidence == 'validated' }}
@@ -77,6 +93,16 @@ jobs:
           path: |
             ${{ runner.temp }}/registry-ci-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/run.json
             ${{ runner.temp }}/registry-ci-${{ github.run_id }}-${{ github.run_attempt }}/artifacts/offline.json
+          if-no-files-found: error
+          retention-days: 7
+          include-hidden-files: false
+
+      - name: Publish disposable database test report
+        if: ${{ !cancelled() && steps.database.outputs.report == 'created' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: database-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
+          path: ${{ runner.temp }}/registry-db-${{ github.run_id }}-${{ github.run_attempt }}/database.json
           if-no-files-found: error
           retention-days: 7
           include-hidden-files: false
