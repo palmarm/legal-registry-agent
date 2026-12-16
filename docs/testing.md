@@ -25,7 +25,8 @@ acceptance review and developer closure of Checkpoint 1B.2 are now recorded
 | Dependency security / 1B.2C.1–2 | Targeted remediation is complete. The developer reaffirmed restricted acceptance of the affected Prisma CLI bundle on 15 December 2026, with review due 7 January 2027. |
 | Formal Docker Stage C / 1B.2C.3 | Exact revision `b41a11f` accepted on 8 December 2026, including real Docker negative controls and cleanup. Independent review satisfactory; developer approved Checkpoint 1B.2 closure. Earlier smoke snapshots remain preliminary evidence only. |
 | Checkpoints 1B.3–5 | PR #5 integrated offline CI into `staging` at `0729adc`. Hosted verification and formal CI foundation acceptance are complete as of 15 December 2026. The [hosted acceptance record](#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5) covers execution evidence and developer-confirmed operational controls. |
-| Checkpoint 2 and Phase B/C | Zod test-target guards, isolated PostgreSQL migration execution and integrity/privilege tests remain pending. |
+| Checkpoint 2 / Phase A | Formally accepted on 16 December 2026 at staging `3bcc0af` after PR #7. Zod guards, independent re-review and local/hosted execution satisfy the [closure record](#formal-checkpoint-2-acceptance-and-phase-a-closure). Phase A is complete. |
+| Phase B/C | Isolated provisioning, connectivity/session/ownership diagnostics, migrations, cleanup and SQL/privilege enforcement remain pending. Milestone 1 stays open. |
 
 Commands and safeguards below describe current implementation or explicitly
 planned work. Sections labeled historical retain source/checkpoint-specific
@@ -66,7 +67,8 @@ configuration imports the development database helper or Prisma configuration.
 
 Disabling environment-file loading does not clear inherited process variables
 or implement a safe database target. Test-target validation and secret-safe
-connection diagnostics belong to Checkpoint 2. No database command here should
+validation diagnostics are implemented in Checkpoint 2. Actual connectivity,
+session identity and privileges belong to Phase B. No database command here should
 be interpreted as authorization to provision or connect to a database.
 
 ## Local commands
@@ -674,8 +676,9 @@ workspace. No fresh install, Docker acceptance, audit or hosted run was repeated
 
 The developer formally accepted the CI foundation and completed Checkpoint 1B.5
 on 15 December 2026 after confirming the remaining operational requirements.
-Phase A and Milestone 1 remain open. Checkpoint 2, Zod database safety guards
-and diagnostics, is the next implementation task.
+At that closure Phase A and Milestone 1 remained open, with Checkpoint 2's
+offline guards and validation diagnostics next. Its later acceptance is recorded
+under [Checkpoint 2 closure](#formal-checkpoint-2-acceptance-and-phase-a-closure).
 
 This acceptance record covers the six reviewed executions from
 9 December and the post-merge staging verification. All six reviewed runs used
@@ -1328,7 +1331,7 @@ When repository visibility, runner selection or artifact policy changes, review
 Actions availability, compute/storage limits, timeout and retention against
 the new conditions. CI covers verification.
 
-## Checkpoint 2 — Planned test-target contract
+## Checkpoint 2 — Accepted test-target contract
 
 Use the [approved Zod strategy](architecture.md#runtime-validation-and-schema-ownership)
 for structural runtime validation, with explicit custom invariant/security
@@ -1436,8 +1439,8 @@ Valid actions assert exactly one call. No PostgreSQL operation is involved.
 
 The unchanged CI workflow discovers the new offline file alongside the original
 two, runs both compiler checks, and validates the current JSON inventory and
-counts. Checkpoint 2 remains open pending independent review and actual hosted
-verification of these changes.
+counts. The subsequent [formal acceptance](#formal-checkpoint-2-acceptance-and-phase-a-closure)
+records independent re-review and hosted verification of these changes.
 
 #### Local verification — 16 December 2026
 
@@ -1446,8 +1449,8 @@ commands passed. The offline suite outside the sandbox passed **109 tests across
 three files**, with zero failed/skipped/TODO tests. The original 22 assertions
 remain passing in `development-config.test.ts` (15) and
 `infrastructure.test.ts` (7). The new guard file passed **87 tests**. The full
-run took 15.01 seconds. The current raw report is
-`apps/registry-api/.vitest/offline.json`.
+run took 15.01 seconds. Its preserved raw report is
+`apps/registry-api/.vitest/database-safety-guards/passing-offline.json`.
 
 The initial sandbox attempt passed the then-current 81 guard tests, but failed
 12 original subprocess-output assertions, recording 91 passed and 12 failed.
@@ -1460,8 +1463,8 @@ original tests were preserved. The initial offline dependency install also faile
 with `ENOTCACHED`; the authorized network-enabled workspace installation then
 succeeded. No fresh client generation was necessary.
 
-These are local execution results. Independent review, hosted execution and any
-live database verification remain pending. Phase A and Milestone 1 remain open.
+At completion of 2C these were local execution results, with review and hosted
+verification still pending. The later correction and closure are recorded below.
 
 #### Object-property correction — Checkpoint 2D
 
@@ -1492,13 +1495,91 @@ Reports under ignored `apps/registry-api/.vitest/database-safety-guards/`
 include `2d-focused.json`, `2d-full-offline.json` and the preserved
 `pre-2d-offline.json`. Earlier `passing-offline.json` and
 `initial-sandbox-offline.json` remain retained. These are local execution
-results. The correction awaits independent review and hosted verification.
+results from before the independent re-review and hosted verification below.
+
+### Formal Checkpoint 2 acceptance and Phase A closure
+
+**Accepted on 16 December 2026.** Implementation
+`ebe43349982f5f86c537875c8f27257c86b447da` integrated through
+[PR #7](https://github.com/palmarm/legal-registry-agent/pull/7) into staging
+`3bcc0affa861d7049d693a6992a6183b73186670`. The implementation, PR synthetic
+merge and integrated staging revision have the same tree,
+`10e9953ff307b6befc746cd9ba530bf2b219c941`.
+
+Acceptance covers exact registry-api development dependency Zod `4.6.7`,
+component-owned strict schemas and custom safety checks, independently supplied
+expected context, approved full resource names, exact loopback/protected-port
+policy, validated unnormalized credentials, immutable copies and validation before
+action execution. The existing five fixed diagnostic categories, normal action
+results/failures and development database behavior are preserved. The supported
+data-record model and hostile-proxy limitation above remain part of the contract.
+
+The initial independent review found P2, unexpected hidden/symbol properties
+accepted by strict parsing. Descriptor snapshots corrected the finding. The
+focused independent re-review verified rejection of both kinds of extra property,
+zero action calls and secret-safe diagnostics, and independently passed both
+compiler checks. It found the implementation satisfactory and ready for
+developer-approved publication. The reviewer inspected retained full-suite
+results and did not independently rerun the complete suite.
+
+Local reports establish the progression from the initial 87 guard cases and
+22 original registry tests to 24 added regressions, 111 focused guards and
+133 complete offline tests. The successful final execution had zero failures,
+skips or TODOs. The earlier 91-pass/12-failure report remains retained with its
+empty subprocess-output symptoms. Its precise cause was not independently
+established.
+
+#### Hosted execution and artifact integrity
+
+All three executions below completed successfully on attempt 1, with 133 registry
+tests across three files, zero failed/skipped/TODO tests, both compiler checks,
+fresh credential-free Prisma Client generation, and 76 unit plus 17 integration
+tooling tests passing. Job logs and step records establish installation,
+generation, compilation, report recheck and upload success.
+
+| Execution and event | Run | Actual checkout | Artifact |
+| --- | --- | --- | --- |
+| Feature branch `push` | [49790767678](https://github.com/palmarm/legal-registry-agent/actions/runs/49790767678) | `ebe43349982f5f86c537875c8f27257c86b447da` | `16995034135` |
+| PR #7 `pull_request` | [49791913966](https://github.com/palmarm/legal-registry-agent/actions/runs/49791913966) | `4157e46fc47427219059b144936c3229004570c4` | `16996745062` |
+| Post-merge staging `push` | [49792893620](https://github.com/palmarm/legal-registry-agent/actions/runs/49792893620) | `3bcc0affa861d7049d693a6992a6183b73186670` | `16996581056` |
+
+The PR API reports feature head `ebe4334`. Checkout logs and artifact identity
+establish the synthetic merge SHA above, whose parents are `d8f06a8` and
+`ebe4334`. Each report contains 15 development-configuration tests, seven
+infrastructure tests and 111 guard tests. Each `run.json` identifies its actual
+run, attempt and checkout, exit 0, matching file inventory and execution window.
+
+All three downloaded ZIPs passed CRC checks, contained exactly `run.json` and
+`offline.json`, and matched the retained GitHub API archive sizes and SHA-256
+digests. Recomputed report hashes matched `run.json`; assertion counts and
+timestamps matched the run/job records.
+
+| Run | ZIP bytes | Verified archive SHA-256 |
+| --- | --- | --- |
+| `49790767678` | 4,918 | `ebc7574ba7ce39d380016339021bece951733d96890b60297df9cbeedb9f2d4d` |
+| `49791913966` | 4,911 | `7b15f48616299cf03f9cbc41119727049776955729259e24a2ae796ab46ede87` |
+| `49792893620` | 4,901 | `15f72e87b65e6ddc4836996072c5cea3bbed7772020e9f321f04010c92aa2f70` |
+
+Retained local reports are under ignored
+`apps/registry-api/.vitest/database-safety-guards/`. The
+[`hosted-acceptance-2026-12-16/integrity.json`](../apps/registry-api/.vitest/database-safety-guards/hosted-acceptance-2026-12-16/integrity.json)
+records archive/report digests and identities. Beside it are three original ZIPs,
+exact extracted member bytes, run/attempt-job/artifact metadata, job logs, PR #7
+metadata and synthetic merge metadata. These records were inspected and retained
+for acceptance without repeating verification execution.
+
+**Checkpoint 2 and Milestone 1 Phase A are complete.** Phase B — Isolated migration
+execution — is next. Actual PostgreSQL connectivity, session identity, run-marker
+and ownership verification, privileges, provisioning, migrations and owned-resource
+cleanup remain Phase B requirements. Milestone 1 remains open. The restricted
+dependency-risk acceptance, reviewed-input conditions and **7 January 2027**
+reassessment deadline continue to apply.
 
 Offline schemas cannot prove actual database ownership, endpoint ownership,
 connected identity, role privileges, or successful cleanup. Test-target names,
-UUID matching, and reserved ports alone are insufficient. Checkpoint 2 completion
-requires passing structural/security/error tests and type checks locally and in
-the established CI workflow, without real database activity.
+UUID matching, and reserved ports alone are insufficient. Checkpoint 2 acceptance
+establishes structural/security/error tests and type checks locally and in the
+established CI workflow, without real database activity.
 
 ## Phase B/C and later CI extensions
 

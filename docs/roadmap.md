@@ -34,10 +34,11 @@ CLI. An authorized registry user can ask a read-only briefing agent:
   [15 December 2026 acceptance record](testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5)
   records formal completion of Checkpoint 1B.5 following developer confirmation
   of the operational requirements and security restrictions.
-- **Current implementation:** Checkpoint 2C adds Zod database safety guards and
-  controlled offline validation diagnostics. Checkpoint 2 remains open for
-  independent review and hosted verification. Live diagnostics, disposable
-  PostgreSQL provisioning, migrations and SQL enforcement remain pending.
+- **Phase A complete:** Checkpoint 2 accepted on 16 December 2026 after independent
+  re-review and local/hosted verification, integrated through PR #7 at `3bcc0af`.
+- **Next phase:** Phase B — Isolated migration execution. Connectivity, session
+  identity, run-marker/ownership checks, privileges, disposable provisioning,
+  migrations and owned cleanup remain pending. Milestone 1 stays open.
 
 A demonstrably correct answer identifies the represented client and parties,
 distinguishes a held court session from a scheduled hearing, and cites exact
@@ -100,7 +101,7 @@ Vitest, the installed Prisma Migrate CLI, and the existing `pg` driver, using a
 dedicated temporary PostgreSQL instance for each run. Checkpoint 1's recorded
 7/7 infrastructure tests and type checks remain historical evidence below.
 Stage A/B adds credential-free generation, an isolated verification environment,
-native lifecycle approval, and permanent regressions; the recorded latest local
+native lifecycle approval, and permanent regressions; the recorded Stage A/B
 results are 74 tooling tests (57 unit, 17 integration), 22 registry offline tests,
 and both compiler checks passing. See [testing evidence and limits](testing.md).
 
@@ -118,8 +119,9 @@ for runs, evidence and limitations.
 Checkpoint 1B.3 integrated in PR #5. Checkpoint 1B.4 verified the initial
 hosted workflow, and the Checkpoint 1B.5 acceptance record documents the
 post-merge staging run, evidence preservation and reviewed-input restriction.
-Checkpoint 2 is next. Phase B provisioning and migrations follow verified
-offline guards. See the
+Checkpoint 2 and Phase A are complete following PR #7 and the
+[16 December acceptance](testing.md#formal-checkpoint-2-acceptance-and-phase-a-closure).
+Phase B provisioning and migrations are next. See the
 [hosted acceptance evidence](testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5).
 
 ## Architecture and evidence boundaries
@@ -334,13 +336,13 @@ git show d7c473b:apps/registry-api/prisma/migrations/migration_lock.toml
 The selected test architecture is Vitest, the installed Prisma Migrate CLI,
 the existing `pg` driver, and a dedicated temporary PostgreSQL instance per run.
 Selection is complete. Phase A Checkpoint 1 and Stage A/B prerequisites have
-recorded local verification. Checkpoint 2 and database execution are pending.
+recorded local verification. Checkpoint 2 has formal local/hosted acceptance.
+Database execution remains pending in Phase B.
 
 #### Phase A — Tooling, early CI, and offline guards
 
-Checkpoint 1 and the initial hosted CI implementation are complete.
-Checkpoint 2, Zod runtime validation and offline safety checks, is pending.
-Phase A remains open until those checks pass.
+**Complete, 16 December 2026.** Checkpoint 1, Checkpoint 1B and Checkpoint 2
+have satisfied their stated acceptance requirements. Phase B is next.
 
 ##### Checkpoint 1 — Testing infrastructure (completed)
 
@@ -471,9 +473,8 @@ from a fresh checkout on GitHub-hosted Linux, with no database access.
   destination was unintended. The 15 December tightening postdates the six
   original runs.
 
-Checkpoint 2, Zod database safety guards and diagnostics, is next. Phase A and
-Milestone 1 remain open for database safety validation, diagnostics, disposable
-provisioning, migration execution, and SQL constraint enforcement.
+Checkpoint 1B closure preceded the Checkpoint 2 acceptance below. Milestone 1
+remains open for Phase B database execution and Phase C SQL enforcement.
 
 **Acceptance:** Fresh-checkout install, assessed client generation, both type checks,
 and all expected offline tests pass in actual push/PR runs; current JSON artifacts
@@ -484,10 +485,10 @@ Keep hosted executions within the reviewed-input publication controls. See the
 [hosted acceptance record](testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5)
 for the checked outcomes and remaining evidence limits.
 
-##### Checkpoint 2 — Zod test-target contract and offline guards (in progress)
+##### Checkpoint 2 — Zod test-target contract and offline guards (complete)
 
 **Dependencies:** Reviewed and verified Checkpoint 1B; the approved safety policy in
-[the testing plan](testing.md#checkpoint-2--planned-test-target-contract).
+[the testing contract](testing.md#checkpoint-2--accepted-test-target-contract).
 
 - [x] **Assessed and declared:** Exact Zod `4.6.7` in registry-api development
   dependencies, matching the existing transitive version. The approved assessment
@@ -508,8 +509,10 @@ for the checked outcomes and remaining evidence limits.
   credentials or complete connection URLs; never expose raw Zod errors or inputs.
 - [x] **Integrated into discovery:** The existing offline glob, type-check commands
   and CI report validation include the new guard tests without workflow edits.
-- [ ] Execute the offline guard suite and type checks locally and in CI; record exact
-  commands/files, actual totals, passed/failed/skipped, and unresolved limitations.
+- [x] **Execution verified:** Both compiler checks and 133 offline tests passed
+  locally and on the feature push, PR #7 and post-merge staging execution.
+  Final counts are 22 original tests, 87 initial guard cases and 24 regressions,
+  with zero failed/skipped/TODO tests. Focused guard execution passed 111 tests.
 - [x] **Documented:** The safety boundary and verification procedure are in the testing work, with the
   detailed SQL matrix retained there rather than duplicated in this roadmap.
 
@@ -518,10 +521,14 @@ The approved identifiers are `legal_registry_test_<runId>`,
 candidate and independently supplied expected context, fixed diagnostic codes,
 immutable copies and password policy are defined in the
 [canonical testing contract](testing.md#offline-guard-implementation--checkpoint-2c).
-Local verification passed both compiler checks and 109 offline tests, including
-87 new guard tests and all original 22 tests. The initial sandbox failure and
-passing rerun are recorded in the testing guide.
-Live diagnostics, independent review and hosted verification remain outstanding.
+The original P2 hidden/symbol-property finding was corrected with descriptor
+snapshots and independently re-reviewed. Both compiler checks independently
+passed, and the re-review found publication readiness. Earlier failures and
+observed empty subprocess output remain in the historical testing record.
+Formal acceptance of Checkpoint 2 and Phase A is dated 16 December 2026 at
+`3bcc0af`, integrating `ebe4334` through PR #7. See
+[the acceptance and hosted evidence](testing.md#formal-checkpoint-2-acceptance-and-phase-a-closure).
+Actual database diagnostics and lifecycle verification remain in Phase B.
 
 #### Phase B — Isolated migration execution
 
@@ -968,7 +975,6 @@ the implementation, commands, verification, unresolved limits, and resume point.
   configuration and how repeatable evaluations record runtime changes.
 - Reassess the restricted bundled-Effect risk by 7 January 2027 or earlier if
   upstream remediation or exposure changes.
-- Complete independent review and hosted verification of the Checkpoint 2 guards.
 - Finalize test-infrastructure resource limits, Docker availability/networking,
   role provisioning, and cleanup guarantees locally and in CI in Phase B.
   GitHub Actions hosted Linux, common Docker lifecycle, dedicated PostgreSQL,

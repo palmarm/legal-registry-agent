@@ -79,7 +79,7 @@ rather than a second version list here.
 | Prisma and `pg` | CLI, client, adapter, and driver dependencies installed; schema and initial SQL migration prepared. Migration application/enforcement remain unverified. |
 | MCP TypeScript SDK | MCP workspace dependency declared and locally installed as `@modelcontextprotocol/server`; server and tools remain planned. |
 | Vitest and Vite | Installed development dependencies supporting the implemented offline infrastructure suite and reporting. |
-| Zod | Approved runtime-validation strategy; component-owned schemas and direct version selection remain pending. An existing transitive dependency is not an implemented project validation layer. |
+| Zod | Exact registry-api development dependency `4.6.7`; component-owned offline database safety guards accepted in Checkpoint 2. |
 | GitHub Actions | Initial offline workflow verified on GitHub-hosted Linux and integrated into `staging`; hosted use is restricted to reviewed revisions. |
 
 ## Engineering principles
@@ -210,7 +210,8 @@ Tooling tests require neither a Docker daemon nor PostgreSQL.
 
 Stage B infrastructure, formal Docker acceptance, and hosted CI verification
 have recorded evidence. The developer closed CI foundation acceptance on
-15 December 2026. Checkpoint 2's Zod database safety guards and diagnostics are next.
+15 December 2026. Checkpoint 2 and Milestone 1 Phase A closed on 16 December.
+Phase B — Isolated migration execution — is next.
 Database verification joins CI in later M1 phases. See the
 [hosted acceptance record](docs/testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5).
 
@@ -222,7 +223,7 @@ Database verification joins CI in later M1 phases. See the
 | Matter model | Nine Prisma models and an initial SQL migration exist. SQL is prepared and statically reviewed; fresh migration application and database enforcement are unverified. |
 | Local verification | Credential-free Prisma generation, native npm lifecycle approvals, isolated verification infrastructure and permanent tooling regressions are integrated. Local tests, compiler checks and formal Docker acceptance have recorded passing results. |
 | Hosted CI foundation | Formally accepted on 15 December 2026 following hosted verification and developer confirmation of operational controls. Temporary acceptance of bundled Effect allows only reviewed, trusted hosted revisions and is due for review by 7 January 2027. |
-| Later implementation | Checkpoint 2 Zod guards, isolated database migration/enforcement verification, and subsequent application milestones remain pending. |
+| Database verification | Checkpoint 2 Zod guards and Phase A are complete. Phase B isolated provisioning, database diagnostics, migrations and cleanup, followed by Phase C SQL enforcement, remain pending. Milestone 1 stays open. |
 | Application workflow | Backend endpoints/authorization, CLI operations, MCP server/tools, and briefing agent/evaluations remain planned. No complete product demonstration has run. |
 
 The [roadmap](docs/roadmap.md) is authoritative for milestone status, dependencies,
