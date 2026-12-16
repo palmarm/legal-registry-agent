@@ -26,6 +26,7 @@
   "devDependencies": {
     "prisma": "7.10.1",
     "vite": "8.4.0",
-    "vitest": "5.1.2"
+    "vitest": "5.1.2",
+    "zod": "4.6.7"
   }
 }

@@ -34,9 +34,10 @@ CLI. An authorized registry user can ask a read-only briefing agent:
   [15 December 2026 acceptance record](testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5)
   records formal completion of Checkpoint 1B.5 following developer confirmation
   of the operational requirements and security restrictions.
-- **Next implementation task:** Checkpoint 2, Zod database safety guards and
-  secret-safe diagnostics. Disposable PostgreSQL provisioning, migration
-  execution, and SQL constraint enforcement remain pending in M1.
+- **Current implementation:** Checkpoint 2C adds Zod database safety guards and
+  controlled offline validation diagnostics. Checkpoint 2 remains open for
+  independent review and hosted verification. Live diagnostics, disposable
+  PostgreSQL provisioning, migrations and SQL enforcement remain pending.
 
 A demonstrably correct answer identifies the represented client and parties,
 distinguishes a held court session from a scheduled hearing, and cites exact
@@ -483,33 +484,44 @@ Keep hosted executions within the reviewed-input publication controls. See the
 [hosted acceptance record](testing.md#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5)
 for the checked outcomes and remaining evidence limits.
 
-##### Checkpoint 2 — Zod test-target contract and offline guards (planned)
+##### Checkpoint 2 — Zod test-target contract and offline guards (in progress)
 
 **Dependencies:** Reviewed and verified Checkpoint 1B; the approved safety policy in
 [the testing plan](testing.md#checkpoint-2--planned-test-target-contract).
 
-- [ ] Before installation, assess Zod's Node/TypeScript and actual MCP SDK compatibility,
-  existing direct/transitive dependencies, exact version, audit/lifecycle impact,
-  and manifest/lockfile consistency. No version is chosen by this roadmap.
-- [ ] Implement component-owned Zod structural schemas and explicit custom security
+- [x] **Assessed and declared:** Exact Zod `4.6.7` in registry-api development
+  dependencies, matching the existing transitive version. The approved assessment
+  covers runtime/ESM/MCP compatibility, licensing/security and lifecycle policy.
+  Manifest and lockfile changes are limited to the workspace declaration.
+- [x] **Implemented:** Component-owned Zod structural schemas and explicit custom security
   checks for the test-target contract, replacing the manual structural validation
   proposal. Infer types where appropriate; use no implicit security-sensitive
   coercion, reject unexpected fields, and make validated configuration immutable.
-- [ ] Require UUID v4 run identity, exact run-specific database/role names, independently
+- [x] **Implemented:** Require compact lowercase UUIDv4 identity, exact run-specific database/role names, independently
   supplied expected run context, structured connection fields, separate migration
   owner/restricted runner roles, strict IPv4 loopback, and reserved development-port
   exclusions. Test the minimal validation-before-execution boundary. No fallback
   to development `.env`, `DATABASE_URL`, or implicit driver defaults is allowed.
-- [ ] Test missing/malformed configuration and unsafe database, endpoint, role, and
+- [x] **Offline coverage implemented:** Test missing/malformed configuration and unsafe database, endpoint, role, and
   run-ownership inputs; prove rejection occurs before any provisioning or migration call.
-- [ ] Test secret-safe connection configuration and error/report redaction without printing
+- [x] **Offline coverage implemented:** Test secret-safe connection configuration and error/report redaction without printing
   credentials or complete connection URLs; never expose raw Zod errors or inputs.
-- [ ] Extend the existing local commands/reporting and Checkpoint 1B workflow with the
-  runtime-validation and offline guard tests; preserve failure on missing expected tests.
+- [x] **Integrated into discovery:** The existing offline glob, type-check commands
+  and CI report validation include the new guard tests without workflow edits.
 - [ ] Execute the offline guard suite and type checks locally and in CI; record exact
   commands/files, actual totals, passed/failed/skipped, and unresolved limitations.
-- [ ] Document the safety boundary and verification procedure in the testing work, with the
+- [x] **Documented:** The safety boundary and verification procedure are in the testing work, with the
   detailed SQL matrix retained there rather than duplicated in this roadmap.
+
+The approved identifiers are `legal_registry_test_<runId>`,
+`legal_registry_owner_<runId>` and `legal_registry_runner_<runId>`. The strict
+candidate and independently supplied expected context, fixed diagnostic codes,
+immutable copies and password policy are defined in the
+[canonical testing contract](testing.md#offline-guard-implementation--checkpoint-2c).
+Local verification passed both compiler checks and 109 offline tests, including
+87 new guard tests and all original 22 tests. The initial sandbox failure and
+passing rerun are recorded in the testing guide.
+Live diagnostics, independent review and hosted verification remain outstanding.
 
 #### Phase B — Isolated migration execution
 
@@ -956,9 +968,7 @@ the implementation, commands, verification, unresolved limits, and resume point.
   configuration and how repeatable evaluations record runtime changes.
 - Reassess the restricted bundled-Effect risk by 7 January 2027 or earlier if
   upstream remediation or exposure changes.
-- Assess Zod compatibility, existing dependency copies, exact version, audits,
-  lifecycle scripts, and lockfile before Checkpoint 2 installation. Finalize the
-  literal run-derived name templates and UUID normalization in its contract.
+- Complete independent review and hosted verification of the Checkpoint 2 guards.
 - Finalize test-infrastructure resource limits, Docker availability/networking,
   role provisioning, and cleanup guarantees locally and in CI in Phase B.
   GitHub Actions hosted Linux, common Docker lifecycle, dedicated PostgreSQL,
