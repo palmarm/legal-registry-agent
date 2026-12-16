@@ -1336,33 +1336,163 @@ checks. This supersedes the manually implemented structural-validation proposal;
 the safety architecture remains unchanged. The contract belongs inside registry
 testing infrastructure, not a future shared application-contract package.
 
-Before installation, assess Node/TypeScript compatibility, the actual MCP SDK's
-requirements, direct/transitive Zod dependencies, exact version selection,
-audit impact, lifecycle scripts, and manifest/lockfile consistency. Read-only
-inspection at baseline `795639d` shows no direct workspace Zod declaration and a
-locked transitive `zod` copy at `4.6.7`; MCP core/server declare `^4.2.0` requirements.
-These are existing lockfile observations, not a selected version, compatibility
-proof, or permission to rely on an undeclared transitive import. Reassess at the
-implementation checkpoint before choosing any direct dependency.
+Checkpoint 2A assessed the baseline at `d8f06a8`. Checkpoint 2C declares exact
+`zod: 4.6.7` as a registry-api development dependency. That version was already
+installed and locked transitively through MCP core/server `2.4.0`, whose
+`^4.2.0` requirement it satisfies. It is MIT licensed, has ESM exports, no
+runtime dependencies and no install lifecycle hooks. Node `24.21.0`, npm
+`11.19.0`, strict TypeScript `7.0.2` and NodeNext remain the baseline. The
+workspace installation changes only its manifest and lockfile declaration.
+Existing lifecycle approvals, dependency remediation, scoped Effect override
+and the restricted Prisma risk decision retain their conditions and
+**7 January 2027** review deadline.
 
 The contract and offline tests must preserve these requirements:
 
 | Policy | Required planned validation/evidence |
 | --- | --- |
-| UUID v4 run identity | Validate UUID version and format. Record the literal name templates and UUID normalization before implementation; do not accept any arbitrary UUID or prefix-only match. |
+| UUID v4 run identity | Require exactly 32 compact lowercase hexadecimal characters, with UUID version 4 and variant bits. Reject hyphens, uppercase and other representations without normalization. |
 | Exact database and role names | Derive and compare exact run-specific names against independently supplied expected run context. Reject development/system identities and inconsistent or unexpected fields. An input cannot serve as its own independent ownership evidence. |
 | Separate roles | Preserve controller/bootstrap separation, a migration owner, and a restricted non-owner test runner. Keep administrative credentials out of test workers. Offline checks establish declared identity consistency, not actual grants. |
 | Structured connections | Require explicit host, port, database, role, and credential fields with no fallback to development `.env`, `DATABASE_URL`, ambient `PG*`, or driver defaults. No implicit coercion of security-sensitive values. |
-| Network policy | Accept strict IPv4 loopback `127.0.0.1` and explicit valid ports, excluding reserved development ports. Pin the reserved set from reviewed configuration without loading development secrets; naming and exclusions supplement ownership verification. |
+| Network policy | Require exact host `127.0.0.1` and a numeric integer port from 1 through 65535. Reject ports 5432, 5433 and 5434. This contract has no configurable reservation extension. |
 | Immutable validated configuration | Infer types from schemas where appropriate and preserve runtime immutability, including nested connection settings. Readonly types or a parsing clone alone must not permit post-validation target mutation. |
 | Validation before execution | Keep a minimal boundary that validates before invoking a side-effecting action. Test valid controls and missing, malformed, unsafe, conflicting, and boundary inputs with fake actions; reject before provisioning/migration calls. |
 | Secret-safe errors | Return allowlisted error identifiers/field descriptions. Never expose raw Zod errors, rejected inputs, credentials, full URLs, or nested secret-bearing causes in logs/reports. Test with fictional sentinels. |
 
-The reserved set must cover the project's declared development port and
-LessonForge's reserved port, plus any separately supplied configured reservations;
-finalize this explicit policy in the implementation assessment. Dynamic loopback
-port allocation remains Phase B work. Network policy may be reconsidered for a
-future environment through architecture review, not an automatic fallback.
+### Offline guard implementation — Checkpoint 2C
+
+The test-owned [validator](../apps/registry-api/test/helpers/database-target.ts)
+exports `validateDatabaseTarget(input: unknown, expected: unknown)` and
+`withValidatedDatabaseTarget(input, expected, action)`. The candidate has
+`runId`, `host`, `port`, `database`, `migrationRole` and `testRole`.
+Each role has `username` and `password`. Expected context has only `runId`,
+`host` and `port`. Strict Zod schemas validate every object level and both
+inputs at runtime. Expected context is copied, validated and frozen before
+candidate access. The returned target and both role objects are separate
+copies frozen at runtime, with readonly types inferred from the schemas.
+
+Expected context, candidate target and both nested roles must be plain data
+records whose prototype is `Object.prototype` or null. Every supplied property
+must be an own, enumerable, string-keyed data property permitted by that object's
+strict schema. Required fields must be own data. Non-enumerable and symbol-keyed
+properties, accessors, custom prototypes, class instances and unsupported object
+types are rejected.
+
+The descriptor boundary uses `Reflect.ownKeys()`, prototype inspection and own
+property descriptors to copy data without invoking getters or setters. Zod sees
+only those inspected snapshots. Nested roles are inspected from the root snapshot
+without re-reading input properties. Inspection failures use the existing invalid
+expected-context or invalid-target diagnostic.
+
+This API supports ordinary data records. JavaScript reflection can invoke proxy
+traps, and proxy identity cannot be universally detected through this boundary.
+It does not provide safe execution of hostile proxies or arbitrary executable
+JavaScript objects. The caller retains responsibility for supplying supported
+records and establishing trusted-context provenance.
+
+The approved full identifiers are `legal_registry_test_<runId>` for the database,
+`legal_registry_owner_<runId>` for the migration owner, and
+`legal_registry_runner_<runId>` for the restricted runner. Compare each complete
+identifier derived from the expected run ID. Passwords must be strings containing
+at least one non-whitespace character and no NUL. Accepted whitespace, punctuation
+and Unicode are preserved exactly. No coercion, defaults, trimming, case conversion
+or arbitrary password-length limit is applied.
+
+The controller must supply the expected identity and endpoint independently of
+the candidate. A schema cannot establish that provenance. The module reads no
+environment or files and constructs no client. Bootstrap/admin credentials stay
+outside this target. Future database actions must consume the validated target
+through the execution boundary using explicit connection fields, avoiding ambient
+driver defaults. Port allocation, live ownership/session checks and role grants
+remain Phase B work.
+
+Validation errors expose only `DatabaseTargetValidationError`, a stable `code`,
+and a fixed message. The diagnostic precedence is expected structure, expected
+reserved port, candidate structure, candidate reserved port, context agreement,
+then full resource names.
+
+| Code | Fixed message |
+| --- | --- |
+| `INVALID_EXPECTED_CONTEXT` | Expected database context is invalid. |
+| `INVALID_DATABASE_TARGET` | Database target configuration is invalid. |
+| `RESERVED_PORT` | Database target port is reserved. |
+| `TARGET_CONTEXT_MISMATCH` | Database target does not match the expected context. |
+| `INVALID_RESOURCE_NAME` | Database resource names are invalid. |
+
+Raw Zod issues, arbitrary input keys/values and input-access exceptions stay inside
+the parser boundary. Public errors carry no secret-bearing cause. The action runs
+after all validation, outside its error handler. Its result, promise, synchronous
+exception or asynchronous rejection passes through. The module emits no console
+diagnostics and introduces no live connection diagnostics.
+
+The [offline tests](../apps/registry-api/test/offline/database-target.test.ts) cover
+valid endpoints and UUID variants, rejected identities/endpoints/names/credentials,
+unknown properties and redirection fields, conflicting ambient settings, immutable
+copies, expected-context snapshot order, and action result/failure propagation.
+Each invalid-input probe uses a fake action and asserts zero calls, fixed error
+categories, withheld causes/issues, no sentinel disclosure and no console output.
+Valid actions assert exactly one call. No PostgreSQL operation is involved.
+
+The unchanged CI workflow discovers the new offline file alongside the original
+two, runs both compiler checks, and validates the current JSON inventory and
+counts. Checkpoint 2 remains open pending independent review and actual hosted
+verification of these changes.
+
+#### Local verification — 16 December 2026
+
+On `feat/database-safety-guards` from `d8f06a8`, both registry compiler
+commands passed. The offline suite outside the sandbox passed **109 tests across
+three files**, with zero failed/skipped/TODO tests. The original 22 assertions
+remain passing in `development-config.test.ts` (15) and
+`infrastructure.test.ts` (7). The new guard file passed **87 tests**. The full
+run took 15.01 seconds. The current raw report is
+`apps/registry-api/.vitest/offline.json`.
+
+The initial sandbox attempt passed the then-current 81 guard tests, but failed
+12 original subprocess-output assertions, recording 91 passed and 12 failed.
+Those assertions received empty captured output. The failed report is retained
+under `.vitest/database-safety-guards/initial-sandbox-offline.json`. The next
+execution was requested outside the sandbox after adding six guard cases and
+passed as recorded above. Empty output is an observed symptom. The retained JSON
+alone establishes neither its root cause nor the execution permission mode. The
+original tests were preserved. The initial offline dependency install also failed
+with `ENOTCACHED`; the authorized network-enabled workspace installation then
+succeeded. No fresh client generation was necessary.
+
+These are local execution results. Independent review, hosted execution and any
+live database verification remain pending. Phase A and Milestone 1 remain open.
+
+#### Object-property correction — Checkpoint 2D
+
+Independent review demonstrated that strict Zod parsing accepted unexpected hidden
+and symbol-keyed properties while discarding them from output. Descriptor
+inspection now enforces the supported data-record model before strict parsing.
+The 24 added regression cases cover all four object levels, hidden and symbol
+properties, getters/setters with zero invocation counters, custom prototypes,
+inherited required data, class instances, unsupported built-ins, controlled
+inspection failures, and positive ordinary/null-prototype records.
+
+All 109 existing test cases are retained. One previous accessor-based context
+mutation fixture now expects `INVALID_DATABASE_TARGET` and checks that expected
+context remains unchanged, because accessors are rejected before invocation.
+Rejection probes continue to assert zero fake action calls, no console output,
+and withheld secret sentinels and arbitrary unexpected property names. The proxy
+exception probe verifies controlled error handling for that specific trap.
+
+Both registry compiler checks passed after the correction. Focused execution
+passed **111 guard tests**, retaining the previous 87 cases plus 24 regressions.
+The subsequent single complete offline run passed **133 tests across three
+files** in 18.52 seconds, with zero failed/skipped/TODO tests. The original
+22 tests passed in their original files (15 development configuration and seven
+infrastructure tests). No subprocess-output capture failure recurred in this run.
+The full run was requested with escalated execution through the command tool.
+
+Reports under ignored `apps/registry-api/.vitest/database-safety-guards/`
+include `2d-focused.json`, `2d-full-offline.json` and the preserved
+`pre-2d-offline.json`. Earlier `passing-offline.json` and
+`initial-sandbox-offline.json` remain retained. These are local execution
+results. The correction awaits independent review and hosted verification.
 
 Offline schemas cannot prove actual database ownership, endpoint ownership,
 connected identity, role privileges, or successful cleanup. Test-target names,

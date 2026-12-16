@@ -79,7 +79,9 @@ claim against that source.
 
 ## Runtime validation and schema ownership
 
-**Approved, not yet implemented:** Standardize runtime validation on Zod.
+Runtime validation uses Zod, starting with the implemented Checkpoint 2C
+offline database target boundary. Independent review and hosted verification
+of that implementation remain pending.
 TypeScript checks code at development time; runtime schemas check values arriving
 at configuration and component boundaries. Infer TypeScript types from schemas
 where appropriate, while retaining explicit custom checks for domain invariants
@@ -103,7 +105,9 @@ the detailed test-target policy and its verification limits.
 Before installing Zod, assess installed Node.js/TypeScript compatibility, the
 actual MCP TypeScript SDK package's requirements, existing direct/transitive
 copies, exact version selection, audit impact, lifecycle scripts, and
-manifest/lockfile consistency. No version is selected by this decision.
+manifest/lockfile consistency. Checkpoint 2A assessed the existing Zod
+`4.6.7` dependency and Checkpoint 2C declares that exact version for registry
+testing infrastructure.
 The [official Zod guide](https://zod.dev/basics) supplies schema/type-inference
 background; compatibility with this repository still requires local execution.
 
