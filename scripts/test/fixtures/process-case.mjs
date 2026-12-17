@@ -61,7 +61,8 @@ try {
   } else if (hard) {
     assert.equal(error.kind, "completion-timeout"); assert(output.destroyed);
     assert(error.secondary.some(entry => entry.kind === "termination-incomplete"));
-    assert(events.indexOf("SIGKILL") < events.indexOf("unref"));
+    assert.deepEqual(signals.map(event => event.signal), ["SIGTERM"]);
+    assert(events.indexOf("SIGTERM") < events.indexOf("unref"));
     assert(events.indexOf("unref") < events.indexOf("settled"));
     record = { primary: error.kind, hardDrain: true };
   } else {

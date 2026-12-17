@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createHash, randomBytes, randomUUID } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -8,10 +8,11 @@ import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import {
   validateDatabaseTarget, type ExpectedRunContext, type ValidatedDatabaseTarget,
-} from "./database-target.ts";
+} from "../test/helpers/database-target.ts";
+import { commandBudget, runDatabaseProcess, withTeardown, type DatabaseChecks } from "./database-verification.ts";
 
-const workspace = fileURLToPath(new URL("../../", import.meta.url));
-const prisma = fileURLToPath(new URL("../../../../node_modules/prisma/build/index.js", import.meta.url));
+const workspace = fileURLToPath(new URL("../", import.meta.url));
+const prisma = fileURLToPath(new URL("../../../node_modules/prisma/build/index.js", import.meta.url));
 const image = "postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7";
 const label = "org.legal-registry.disposable-db";
 const dataPath = "/var/lib/postgresql/data";
@@ -50,15 +51,17 @@ function command(
   });
 }
 
-function docker(
-  description: string, args: string[], options?: Parameters<typeof command>[3],
-) {
-  return command(description, "/usr/bin/docker", ["--host", "unix:///var/run/docker.sock", ...args], options);
-}
-
 const containerId = /^[a-f0-9]{64}$/;
 
-function ownedRun(runId: string, home: string) {
+function ownedRun(runId: string, home: string, executionDeadline: number) {
+  let deadline = executionDeadline;
+  let dockerLimit = 20_000;
+  function docker(description: string, args: string[], options: Parameters<typeof command>[3] = {}) {
+    return command(description, "/usr/bin/docker", ["--host", "unix:///var/run/docker.sock", ...args], {
+      ...options,
+      timeout: commandBudget(deadline, options.timeout ?? dockerLimit),
+    });
+  }
   const name = `legal-registry-db-${runId}`;
   const network = `${name}-net`;
   const ownership = `${label}=${runId}`;
@@ -168,20 +171,19 @@ function ownedRun(runId: string, home: string) {
   }
 
   async function migrate(target: ValidatedDatabaseTarget, expected: ExpectedRunContext) {
-    await command("Disposable Prisma migration failed.", process.execPath, [
-      prisma, "migrate", "deploy", "--config", "prisma.database.config.ts",
-    ], {
-      timeout: 45_000,
-      env: {
-        HOME: home,
-        PRISMA_HIDE_UPDATE_MESSAGE: "true",
-        REGISTRY_MIGRATION_TARGET: JSON.stringify(target),
-        REGISTRY_MIGRATION_EXPECTED: JSON.stringify(expected),
-      },
-    });
+    const timeout = commandBudget(deadline, 45_000);
+    try {
+      await runDatabaseProcess([prisma, "migrate", "deploy", "--config", "prisma.database.config.ts"],
+        workspace, migrationEnvironment(home, target, expected), timeout);
+    } catch {
+      throw new SafeCommandError("Disposable Prisma migration failed or exceeded its deadline.");
+    }
   }
 
   async function cleanup() {
+    // Start a fresh teardown budget after all execution, including the child, settles.
+    deadline = performance.now() + 90_000;
+    dockerLimit = 10_000;
     const failures: unknown[] = [];
     for (const [kind, attempted, resourceName, id] of [
       ["container", attemptedContainer, name, expectedContainer],
@@ -203,38 +205,80 @@ function ownedRun(runId: string, home: string) {
     if (failures.length) throw new AggregateError(failures, `Disposable cleanup failed for run ${runId}.`);
   }
 
+  async function waitUntilReady(container: string) {
+    const readyDeadline = Math.min(deadline, performance.now() + 35_000);
+    while (performance.now() < readyDeadline) {
+      try {
+        await docker("Disposable database not ready.", [
+          "exec", container, "pg_isready", "--host", "127.0.0.1", "--port", "5432",
+        ], { timeout: commandBudget(readyDeadline, 3_000) });
+        return;
+      } catch {
+        await delay(Math.max(0, Math.min(400, readyDeadline - performance.now())));
+      }
+    }
+    throw new SafeCommandError("Disposable database readiness timed out.");
+  }
+
   return { provision, migrate, marker, cleanup };
 }
 
-async function waitUntilReady(container: string) {
-  const deadline = Date.now() + 35_000;
-  while (Date.now() < deadline) {
-    try {
-      await docker("Disposable database not ready.", [
-        "exec", container, "pg_isready", "--host", "127.0.0.1", "--port", "5432",
-      ], { timeout: 3_000 });
-      return;
-    } catch {
-      await delay(400);
-    }
+export function migrationEnvironment(
+  home: string, target: ValidatedDatabaseTarget, expected: ExpectedRunContext,
+): NodeJS.ProcessEnv {
+  return {
+    PATH: "/usr/bin:/bin",
+    HOME: home,
+    CHECKPOINT_DISABLE: "1",
+    PRISMA_HIDE_UPDATE_MESSAGE: "true",
+    REGISTRY_MIGRATION_TARGET: JSON.stringify(target),
+    REGISTRY_MIGRATION_EXPECTED: JSON.stringify(expected),
+  };
+}
+
+export async function withSessionShutdown<T>(client: pg.Client, deadline: number, action: () => Promise<T>): Promise<T> {
+  const remaining = commandBudget(deadline, 210_000);
+  let expired = false;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<void>(resolve => {
+    timer = setTimeout(() => {
+      expired = true;
+      // pg 8.23.1 waits for the transport's close event even after sending Terminate.
+      client.connection.stream.destroy();
+      resolve();
+    }, remaining);
+  });
+  try {
+    return await withTeardown(action, async () => {
+      try {
+        if (!expired) await Promise.race([client.end(), timeout]);
+      } catch {
+        client.connection.stream.destroy();
+        throw new SafeCommandError("PostgreSQL session shutdown failed.");
+      }
+      if (expired) throw new SafeCommandError("PostgreSQL session shutdown exceeded the execution deadline.");
+    });
+  } finally {
+    clearTimeout(timer);
   }
-  throw new Error("Disposable database readiness timed out.");
 }
 
 async function withSession<T>(
   target: ValidatedDatabaseTarget, role: ValidatedDatabaseTarget["testRole"],
-  marker: string, action: (client: pg.Client) => Promise<T>,
+  marker: string, deadline: number, action: (client: pg.Client) => Promise<T>,
 ): Promise<T> {
   const client = new pg.Client({
     host: target.host, port: target.port, database: target.database,
     user: role.username, password: role.password, ssl: false,
-    connectionTimeoutMillis: 3_000, statement_timeout: 6_000, query_timeout: 8_000,
+    connectionTimeoutMillis: commandBudget(deadline, 3_000),
+    statement_timeout: 6_000, query_timeout: commandBudget(deadline, 8_000),
   });
   // A connection loss can also emit an asynchronous error outside query promises.
   let lost = false;
   client.on("error", () => { lost = true; });
-  try {
+  return withSessionShutdown(client, deadline, async () => {
     await client.connect();
+    commandBudget(deadline, 1);
     const { rows } = await client.query(`
       SELECT current_database() AS db, current_user AS role, session_user AS session,
              current_setting('server_version_num') AS version, inet_server_port() AS port,
@@ -249,12 +293,12 @@ async function withSession<T>(
       actual.owner !== target.migrationRole.username || actual.elevated !== false || actual.marker !== marker) {
       throw new Error("Disposable database identity did not match.");
     }
+    commandBudget(deadline, 1);
     const result = await action(client);
+    commandBudget(deadline, 1);
     if (lost) throw new Error("Disposable database connection was lost.");
     return result;
-  } finally {
-    await client.end();
-  }
+  });
 }
 
 async function migrationState(client: pg.Client) {
@@ -304,68 +348,74 @@ async function verifyRunner(client: pg.Client) {
   "Disposable runner privilege boundary did not match.");
 }
 
-async function withVerifiedRun<T>(action: (
-  run: ReturnType<typeof ownedRun>, target: ValidatedDatabaseTarget, expected: ExpectedRunContext,
-  setStage: (description: string) => void,
-) => Promise<T>): Promise<T> {
+export async function verifyDisposableMigrations(
+  runId: string, checks: DatabaseChecks, executeWorker: (target: {
+    runId: string; host: string; port: number; database: string; user: string; password: string;
+  }, timeout: number) => Promise<void>,
+): Promise<void> {
+  assert(/^[a-f0-9]{32}$/.test(runId), "Invalid disposable controller run ID.");
   assert(!Object.keys(process.env).some(key => /^PG/.test(key)),
     "Use the isolated database command when PostgreSQL environment variables are present.");
-  const runId = randomUUID().replaceAll("-", "");
+  const deadline = performance.now() + 210_000;
   const home = await mkdtemp("/tmp/legal-registry-db-");
-  const run = ownedRun(runId, home);
+  const run = ownedRun(runId, home, deadline);
   let stage = "provisioning";
-  let primaryFailure: Error | undefined;
-  try {
-    const { target, expected } = await run.provision();
-    stage = "initial identity verification";
-    await withSession(target, target.migrationRole, run.marker, async () => {});
-    await withSession(target, target.testRole, run.marker, async () => {});
-    return await action(run, target, expected, description => { stage = description; });
-  } catch (error) {
-    // Test actions receive only the restricted session. Internal diagnostics are fixed.
-    const detail = stage !== "test action" && error instanceof SafeCommandError ? ` ${error.message}` : "";
-    primaryFailure = new Error(`Disposable database failed during ${stage} (run ${runId}).${detail}`);
-    throw primaryFailure;
-  } finally {
+
+  await withTeardown(async () => {
+    try {
+      const { target, expected } = await run.provision();
+      checks.ownedTarget = true;
+      const owner = <T>(action: (client: pg.Client) => Promise<T>) =>
+        withSession(target, target.migrationRole, run.marker, deadline, action);
+      const runner = <T>(action: (client: pg.Client) => Promise<T>) =>
+        withSession(target, target.testRole, run.marker, deadline, action);
+
+      stage = "initial identity verification";
+      await owner(async () => {});
+      await runner(async client => {
+        const { rows: [row] } = await client.query("SELECT to_regclass('public._prisma_migrations') AS history");
+        assert(row.history === null, "Disposable database already has migration history.");
+      });
+      checks.verifiedSessions = true;
+
+      stage = "initial migration";
+      await run.migrate(target, expected);
+      checks.migration = true;
+      stage = "migration history and schema verification";
+      const before = await owner(migrationState);
+      checks.migrationHistoryAndObjects = true;
+      stage = "repeat deployment";
+      await run.migrate(target, expected);
+      const after = await owner(migrationState);
+      assert(before === after, "Repeat deployment changed disposable migration history or objects.");
+      checks.repeatDeployment = true;
+
+      stage = "runner grants";
+      await owner(async client => {
+        await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${tables.map(name =>
+          `public."${name}"`).join(", ")} TO "${target.testRole.username}"`);
+      });
+      await runner(verifyRunner);
+      checks.restrictedGrants = true;
+
+      stage = "restricted worker";
+      await executeWorker({
+        runId, host: target.host, port: target.port, database: target.database,
+        user: target.testRole.username, password: target.testRole.password,
+      }, commandBudget(deadline, 60_000));
+      checks.worker = true;
+    } catch (error) {
+      const causes = error instanceof AggregateError ? error.errors : [error];
+      const detail = causes.filter(error => error instanceof SafeCommandError)
+        .map(error => ` ${error.message}`).join("");
+      throw new Error(`Disposable database failed during ${stage} (run ${runId}).${detail}`);
+    }
+  }, async () => {
     const cleanup = await Promise.allSettled([run.cleanup(), rm(home, { recursive: true, force: true })]);
     if (cleanup.some(result => result.status === "rejected")) {
-      const failure = new Error(`Disposable database cleanup failed (run ${runId}).`);
-      if (primaryFailure) throw new AggregateError([primaryFailure, failure], primaryFailure.message);
-      throw failure;
+      throw new Error(`Disposable database cleanup failed (run ${runId}).`);
     }
+    checks.cleanup = true;
     console.log(`Disposable database resources removed (run ${runId}).`);
-  }
-}
-
-export async function withVerifiedDatabase<T>(action: (client: pg.Client) => Promise<T>): Promise<T> {
-  return withVerifiedRun(async (run, target, _expected, setStage) =>
-    withSession(target, target.testRole, run.marker, async client => {
-      setStage("test action");
-      return action(client);
-    }),
-  );
-}
-
-export async function withMigratedDatabase<T>(action: (client: pg.Client) => Promise<T>): Promise<T> {
-  return withVerifiedRun(async (run, target, expected, setStage) => {
-    setStage("initial migration");
-    await run.migrate(target, expected);
-    setStage("migration history and schema verification");
-    const before = await withSession(target, target.migrationRole, run.marker, migrationState);
-    setStage("repeat deployment");
-    await run.migrate(target, expected);
-    const after = await withSession(target, target.migrationRole, run.marker, migrationState);
-    assert(before === after, "Repeat deployment changed disposable migration history or objects.");
-
-    setStage("runner grants");
-    await withSession(target, target.migrationRole, run.marker, async client => {
-      await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE ${tables.map(name =>
-        `public."${name}"`).join(", ")} TO "${target.testRole.username}"`);
-    });
-    return withSession(target, target.testRole, run.marker, async client => {
-      await verifyRunner(client);
-      setStage("test action");
-      return action(client);
-    });
   });
 }

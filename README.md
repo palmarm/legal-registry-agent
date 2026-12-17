@@ -187,9 +187,10 @@ scripts. Offline Vitest execution does not require a development database or
 `.env`; it checks runner behavior with controlled fictional fixtures.
 
 Offline discovery selects `test/offline/**/*.test.ts`; separate database discovery
-selects `test/database/**/*.test.ts`. The database suite is not implemented.
-`npm run test:database --workspace @legal-registry/registry-api` currently fails
-empty discovery as intended, rather than reporting a passing placeholder suite.
+selects `test/database/**/*.test.ts`. Run the database suite through
+`npm run test:database --workspace @legal-registry/registry-api`.
+The controller owns the disposable migration, restricted-worker execution and
+cleanup. See [disposable migration verification](docs/testing.md#disposable-migration-verification).
 
 Offline runs print console results and write
 `apps/registry-api/.vitest/offline.json`, ignored by Git. Inspect the current

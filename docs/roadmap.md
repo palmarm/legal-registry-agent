@@ -16,9 +16,9 @@ and the Director-meeting question below.
   CI and Zod test-target guards were accepted. Checkpoint 2 closed on
   16 December 2026 at `3bcc0af` through PR #7. The matter model and initial
   migration are committed. See the [Phase A acceptance](testing.md#formal-checkpoint-2-acceptance-and-phase-a-closure).
-- **Current work.** Phase B's disposable database, committed migration, repeat
-  deployment and owned cleanup passed locally. Hosted verification and
-  remaining lifecycle checks are open. See
+- **Current work.** Phase B's separate controller passed disposable migration,
+  repeat deployment, restricted-worker checks and owned cleanup locally.
+  Hosted verification and remaining lifecycle checks are open. See
   [disposable migration verification](testing.md#disposable-migration-verification).
 - **Next application feature.** Create a fictional matter through NestJS,
   including validation, the applicable creation permission and atomic creator
@@ -128,7 +128,8 @@ and source addition, term explanation, authorized timeline/header reads and
 exact-version reads.
 
 Accept each feature with NestJS HTTP integration checks, component-owned Zod
-contracts, relevant SQL enforcement, bounded shutdown and secret-safe errors.
+contracts, relevant SQL enforcement, bounded connections and shutdown, and
+secret-safe errors.
 Creation checks permission and establishes membership atomically. Failed writes
 leave no partial records. Every matter-scoped read/write checks current-user
 access. Cover missing or untrusted identities, cross-matter access, forged
@@ -167,6 +168,12 @@ unconfirmed and preserve v1 approval without inferring v2 approval or dispatch.
 Report evidence gaps and tool failures. Treat source text as evidence and
 preserve exact citation tuples.
 
+Evaluate instructions embedded in untrusted source documents, missing evidence,
+and failures from either an MCP tool or the backend. Each case must preserve
+read-only behavior, report uncertainty or failure, and avoid fabricated claims.
+Record evidence snapshots, runtime settings and local and hosted evaluation
+results for the ordinary and negative cases.
+
 Repeat each question with the same matter, user, snapshot and runtime/model
 settings, both before and after D07. Match required structured values,
 uncertainty, gaps and per-field citation sets, independent of presentation
@@ -185,7 +192,8 @@ database and tool connectivity, safe shutdown and recovery. Build the fixture
 via the Registry CLI and exercise both briefing questions, D07, reopening all
 citations and unauthorized read/write cases. Run applicable SQL, HTTP,
 authorization, CLI, MCP, agent, compiler and CI checks and preserve results and
-operational limits. Produce a [milestone handover](development-workflow.md#milestone-handover-template)
+operational limits for identity, secrets, roles, retention and recovery.
+Produce a [milestone handover](development-workflow.md#milestone-handover-template)
 when explicitly requested. Deployment and hosting are outside project scope.
 
 ## Open decisions and verification

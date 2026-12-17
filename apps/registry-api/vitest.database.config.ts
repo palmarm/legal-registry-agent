@@ -1,4 +1,4 @@
 import { registryTestConfig } from "./test/vitest.shared.ts";
 
-// Database suites own their disposable lifecycle explicitly.
+// The controller provisions and removes the database outside this runner.
 export default registryTestConfig("database");

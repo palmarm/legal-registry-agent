@@ -15,7 +15,7 @@ jobs:
   offline-verification:
     name: Offline verification (Linux)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     defaults:
       run:
         shell: bash
@@ -23,6 +23,9 @@ jobs:
       npm_config_foreground_scripts: 'true'
       npm_config_update_notifier: 'false'
     steps:
+      - name: Record verification start
+        run: date +DATABASE_JOB_STARTED=%s >> "$GITHUB_ENV"
+
       - name: Check out event revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -66,16 +69,21 @@ jobs:
 
       - name: Verify disposable PostgreSQL migrations
         id: database
+        timeout-minutes: 7
         env:
           DATABASE_REPORT_DIR: ${{ runner.temp }}/registry-db-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          mkdir -- "$DATABASE_REPORT_DIR"
-          docker --host unix:///var/run/docker.sock pull postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+          if (( $(date +%s) - DATABASE_JOB_STARTED > 900 )); then
+            echo 'Insufficient job time remains for disposable database teardown.' >&2
+            exit 1
+          fi
+          timeout --kill-after=5s 60s docker --host unix:///var/run/docker.sock pull postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
           status=0
-          npm run test:database --workspace @legal-registry/registry-api -- --outputFile.json="$DATABASE_REPORT_DIR/database.json" || status=$?
-          if test -s "$DATABASE_REPORT_DIR/database.json"; then
+          npm run test:database --workspace @legal-registry/registry-api -- --report-dir "$DATABASE_REPORT_DIR" || status=$?
+          if test -s "$DATABASE_REPORT_DIR/database.json" || test -s "$DATABASE_REPORT_DIR/worker-summary.json"; then
             echo 'report=created' >> "$GITHUB_OUTPUT"
-          elif test "$status" -eq 0; then
+          fi
+          if test "$status" -eq 0 && ! { test -s "$DATABASE_REPORT_DIR/database.json" && test -s "$DATABASE_REPORT_DIR/worker-summary.json"; }; then
             exit 1
           fi
           exit "$status"
@@ -102,7 +110,9 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: database-verification-${{ github.run_id }}-${{ github.run_attempt }}-${{ github.sha }}
-          path: ${{ runner.temp }}/registry-db-${{ github.run_id }}-${{ github.run_attempt }}/database.json
+          path: |
+            ${{ runner.temp }}/registry-db-${{ github.run_id }}-${{ github.run_attempt }}/database.json
+            ${{ runner.temp }}/registry-db-${{ github.run_id }}-${{ github.run_attempt }}/worker-summary.json
           if-no-files-found: error
           retention-days: 7
           include-hidden-files: false

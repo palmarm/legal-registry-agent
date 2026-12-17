@@ -80,32 +80,42 @@ export function runOperation(command, args, { env, cwd, log, output, capture = f
       // Only the positive PID returned by our detached Linux spawn identifies
       // the owned group. An absent direct child does not imply an empty group.
       const group = child?.pid;
-      if (!Number.isInteger(group) || group <= 1 || group === process.pid) return;
+      if (!Number.isInteger(group) || group <= 1 || group === process.pid) return false;
       try { process.kill(-group, name); }
-      catch (error) { if (error.code !== "ESRCH") secondary.push({ kind: "signal", code: error.code }); }
+      catch (error) {
+        if (error.code === "ESRCH") return false;
+        secondary.push({ kind: "signal", code: error.code });
+      }
+      return true;
+    };
+    const finishTermination = () => {
+      terminationDone = true;
+      finish();
+      if (settled) return;
+      later(() => {
+        // Bound pipe/log completion even if a child escaped the owned group.
+        record("termination-incomplete");
+        child?.stdout?.destroy(); child?.stderr?.destroy();
+        child?.unref(); // Do not retain an unresponsive child handle after the hard deadline.
+        logStream?.destroy();
+        closed = true; logDone = true;
+        finish();
+      }, drain);
     };
     let stopping = false;
     const stop = () => {
       if (stopping) return;
       stopping = true;
       terminationDone = false;
-      send("SIGTERM");
+      if (!send("SIGTERM")) {
+        finishTermination();
+        return;
+      }
       later(() => {
         send("SIGKILL");
         // Child/log closure cannot discharge group escalation: a silent
         // descendant may still be alive. Settle only after this responsibility.
-        terminationDone = true;
-        finish();
-        if (settled) return;
-        later(() => {
-          // Bound pipe/log completion even if a child escaped the owned group.
-          record("termination-incomplete");
-          child?.stdout?.destroy(); child?.stderr?.destroy();
-          child?.unref(); // Do not retain an unresponsive child handle after the hard deadline.
-          logStream?.destroy();
-          closed = true; logDone = true;
-          finish();
-        }, drain);
+        finishTermination();
       }, grace);
     };
     const fail = (kind, error) => { record(kind, error); stop(); finish(); };
@@ -133,7 +143,8 @@ export function runOperation(command, args, { env, cwd, log, output, capture = f
       consume(child.stderr, process.stderr, false);
       child.once("error", error => fail("process", error));
       child.once("exit", code => {
-        if (code !== 0 && !allowFailure) record("command", { code: code ?? 1 });
+        // A failed leader can leave descendants alive even after its pipes close.
+        if (code !== 0 && !allowFailure) fail("command", { code: code ?? undefined });
         // close may never arrive while a descendant retains stdout/stderr.
         later(() => { if (!settled && (!closed || !logDone)) fail("completion-timeout"); }, drain);
       });

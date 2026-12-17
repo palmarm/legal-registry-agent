@@ -54,15 +54,15 @@ offline import graph:
 - [Offline configuration](../apps/registry-api/vitest.config.ts) discovers only
   `test/offline/**/*.test.ts` and is the default Vitest configuration.
 - [Database configuration](../apps/registry-api/vitest.database.config.ts)
-  discovers only `test/database/**/*.test.ts`. Database tests explicitly own
-  their disposable lifecycle.
+  discovers only `test/database/**/*.test.ts`. A separate controller owns
+  the disposable lifecycle and launches the database worker.
 - [Shared settings](../apps/registry-api/test/vitest.shared.ts) disable `.env`
   loading, select Node execution and isolated forks, restore mocks and stubbed
   environments/globals, prohibit focused-only tests, and fail empty discovery.
   Files run serially with one worker. Console and JSON reporters run together.
 
 The shared configuration contains no lifecycle hooks. Database lifecycle
-code stays under the database tests and their helpers. Neither
+code stays under the database controller and its helpers. Neither
 configuration imports the development database helper or Prisma configuration.
 
 Disabling environment-file loading does not clear inherited process variables
@@ -1051,17 +1051,19 @@ fail the operation, terminate it if active, and reach cleanup. Successful child
 exit alone is insufficient until required logging finishes. Primary failure kind
 and secondary operation errors are retained without dumping configuration.
 
-Each Linux/WSL CLI command owns a detached process group. Timeout, cancellation,
-logging, or process errors request SIGTERM, allow five seconds, then SIGKILL that
-owned group. Once termination begins, settlement additionally waits for group
+Each Linux/WSL CLI command owns a detached process group. Command failure,
+timeout, cancellation, logging or process errors request SIGTERM. If it returns
+`ESRCH`, group termination is complete and bounded stream handling continues.
+Otherwise the supervisor allows five seconds, then sends SIGKILL to the owned
+group. Once termination begins, settlement additionally waits for group
 escalation: direct-child exit and completed logs do not prove that a silent
 same-group descendant has stopped. The grace timer survives that ordinary
 completion and sends SIGKILL to the group created by the helper's detached spawn,
 even when its direct child is absent. Only that spawn's positive PID identifies
 the signal target; no caller-supplied group or unrelated process tree is targeted.
-An already absent group is harmless. Failure paths retain the full grace period,
-including when all members exit gracefully; normal successful commands do not wait
-for termination timers. After escalation, completed child/log handling can settle
+When the initial signal found the group, the grace period still applies if its
+members exit gracefully. Normal successful commands do not wait for termination
+timers. After group termination, completed child/log handling can settle
 immediately; otherwise a further two-second bound destroys held pipes/log streams
 and settles the operation. Process exit with unfinished streams also has a
 two-second completion deadline before termination begins; waiting solely for group
@@ -1591,40 +1593,78 @@ docker --host unix:///var/run/docker.sock pull postgres:17.12-bookworm@sha256:1e
 npm run test:database --workspace @legal-registry/registry-api
 ```
 
-The command clears the test environment except the tool path. The controller
+The command starts the controller with a reduced environment. The controller
 uses generated credentials, a named per-run bridge, a loopback port and
 container tmpfs for PostgreSQL data. Docker commands target the local socket.
 The controller checks the image, Docker labels and IDs, binding and storage,
 then validates the target against the independently observed endpoint and
 generated run identity. Bootstrap SQL runs inside the owned container through
-stdin. Its secret stays in the controller's Docker create operation. Both
+stdin. Docker retains the bootstrap password in the owned container's
+environment configuration until the container is removed. Both
 client roles verify database owner, session and effective identity, server
 version and the bootstrap-owned marker.
 
 The test-only Prisma config receives validated structured inputs via an explicit
 child environment. It runs the locked local CLI and committed migration with
-the migration-owner role. The test checks history, checksum, migration
+the migration-owner role. The controller sets `CHECKPOINT_DISABLE=1`. The
+installed Prisma `7.10.1` code checks it before starting the detached Checkpoint
+client. A focused subprocess check verified that the effective environment
+carries the setting and excludes an ambient datasource URL.
+The controller checks history, checksum, migration
 completion and expected objects, then compares history and object inventory
 after a second deployment. The restricted role receives selected CRUD grants
 on model tables and diagnostic read access to the marker. The smoke test
-verifies representative privilege boundaries before using its restricted
-session. Phase C supplies the full enforcement and privilege matrix.
+verifies representative privilege boundaries, then launches Vitest in its own
+process group with just the restricted runner connection, run ID and tool path.
+Vitest and its fork receive no bootstrap or migration-owner credentials in
+their arguments, environment, configuration or reports. The worker verifies
+its own session and reads a migrated table. The controller and worker run
+under the same OS user, so the worker retains that user's Docker socket
+access. This separates operational responsibilities and prevents accidental
+credential inheritance. It provides no sandbox for untrusted code, and
+verification requires reviewed source revisions. Phase C supplies the full
+enforcement and privilege matrix.
 
-The controller closes sessions and removes only the run-labelled container and
-network after checking name, immutable ID and ownership. It verifies removal.
-The image stays cached for subsequent runs. Hard kills, daemon loss and hosted
-cancellation cleanup still require verification. SQL/Prisma/Docker diagnostics
-use fixed stage messages and run IDs. The CI workflow uses the same command
-with a report path in an exclusive runner-temp directory for that attempt.
-It keeps the database command's exit status and only uploads the report
-written into that directory. Actual hosted execution remains pending.
+The controller gives provisioning, migrations and worker execution a shared
+210-second budget. Each command is capped by time left, and the worker has a
+60-second cap within that budget. The controller gives PostgreSQL sessions
+the remaining execution time to close gracefully, then destroys a stalled
+transport. The supervisor completes bounded TERM/KILL escalation for a
+failed worker's process group even when the leader's pipes close early.
+After execution settles, the controller starts a separate 90-second teardown
+budget, checks resource name, immutable ID and ownership, and verifies removal
+of the run-labelled container and network. The controller awaits cleanup even
+when the worker fails or times out. Cleanup failure fails verification, with
+the primary failure recorded alongside it. `database.json` records the worker
+failure category and, for a numeric worker exit, the original exit code. The
+controller still exits nonzero and excludes worker output from this report.
+Hard kills, daemon loss and hosted
+cancellation cleanup still require verification.
+
+CI gives the database step seven minutes, including a bounded image pull,
+and checks that enough job time remains before starting it. The same
+controller checks all named lifecycle stages and the current worker report,
+including both required test names, passed statuses, consistent assertion and
+suite totals, and a current execution timestamp. Vitest counts file suites and
+nested suites. Its success flag can be true with a pending suite, so the
+controller checks failed and pending suite counts separately. Empty, stale,
+missing, skipped, TODO and failed checks fail verification. The controller
+validates raw Vitest `.internal/worker.json` in the attempt's private directory
+and suppresses the worker's console output. CI uploads only `database.json` and
+`worker-summary.json` from that directory. The summary contains the controller's
+run ID, worker execution window, fixed required-check identities and statuses,
+and validated passed, failed, skipped/pending and TODO counts. Unusable reports
+produce an unavailable summary with unknown checks and no counts. Worker
+failure preserves the controller's nonzero result and any valid sanitized
+evidence. Raw Vitest reports can contain credentials or stack traces and are
+internal evidence. Actual hosted execution remains pending.
 
 See [Prisma v7 deploy](https://www.prisma.io/docs/orm/reference/prisma-cli-reference#migrate-deploy),
 [Prisma configuration](https://www.prisma.io/docs/orm/reference/prisma-config-reference),
 [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
 and [PostgreSQL 17 roles](https://www.postgresql.org/docs/17/sql-createrole.html).
 
-#### Local execution and remaining evidence
+#### Local execution before controller separation
 
 Both registry compiler checks and all 133 offline tests passed. The first live
 preflight passed ownership, binding and storage checks, PostgreSQL 17.12
@@ -1646,7 +1686,7 @@ A third filtered run passed preflight and cleanup with conflicting fictional
 The launcher kept the local Docker socket and verified disposable session.
 Its report is `ambient-preflight.json`.
 
-#### Live migration verification and dependency-risk scope
+#### Initial live migration verification and dependency-risk scope
 
 The developer extended the temporary bundled-Effect acceptance to reviewed
 Prisma migration execution against verified, run-owned disposable PostgreSQL
@@ -1682,8 +1722,8 @@ migration and failure test each reported removal of its own container and
 network. See the
 [full database report](../apps/registry-api/.vitest/disposable-database/migration-verification-6824348d066a/database.json).
 That directory also contains the execution log and before/after inventories.
-Both registry compiler checks passed again. The retained 133-test offline
-pass covers the same offline source, configuration and dependencies.
+Both registry compiler checks and the 133-test offline suite passed at that
+implementation stage.
 
 A second fresh instance independently passed the migration and repeat
 deployment case and reported owned cleanup. The focused run selected one test
@@ -1696,6 +1736,112 @@ workflow permissions and the existing reviewed-revision approval policy.
 Workflow YAML and shell syntax were checked locally. Hosted execution,
 cancellation and daemon-loss cleanup, concurrent isolation and the full
 SQL/privilege matrix remain open.
+
+#### Controller review corrections — 17 December 2026
+
+Both registry compiler checks passed. The focused controller regression suite
+passed 18 tests, including omitted, skipped and TODO worker cases, empty
+discovery, stale and missing reports, failed or missing controller stages,
+child timeout/nonzero exit and combined primary/cleanup failures. The complete
+offline suite passed 151 tests across four files, with zero failures, skips or
+TODOs. The previously verified 133 tests still passed.
+
+The corrected controller applied the committed initial migration, verified its
+history/checksum and schema objects, and repeated deployment with the same
+history row and object inventory. All eight required controller checks and
+both restricted-worker tests passed. Containers and their states, networks,
+volumes and images matched the pre-run inventory after cleanup. A separate
+live timeout control migrated a new owned database and deliberately timed
+out the restricted child. The controller reported the worker failure, awaited
+cleanup, and the Docker inventory again matched. Focused tests also exercised
+a nonzero child exit and proved cleanup failure preserves the original error.
+
+The first live attempt stopped before provisioning because the Docker CLI path
+was unavailable. After WSL Docker access returned, the next attempt exposed a
+TypeScript parameter property that Node's type stripping could not load.
+Explicit assignment preserved the guard error contract and allowed the
+controller to start. The [failed launch log](../apps/registry-api/.vitest/disposable-database/review-corrections-h57dixio/controller.log)
+and [corrected evidence](../apps/registry-api/.vitest/disposable-database/review-corrections-5enqabas/)
+are retained. The corrected directory contains the controller and worker reports,
+the complete offline report, the timeout control and Docker inventory checks.
+The [focused report](../apps/registry-api/.vitest/disposable-database/controller-regressions.json)
+is retained alongside them.
+
+#### Session shutdown and worker termination follow-up
+
+The initial sandboxed fixture run failed two cases with `listen EPERM`.
+A second run, labeled authorized, also failed the two fixture assertions.
+After the fixture was changed to use an in-memory transport, an intermediate
+run still failed two assertions and the corrected run passed 21 of 21. The
+successful report does not independently establish its permission mode. See the
+[sandbox report](../apps/registry-api/.vitest/disposable-database/shutdown-regressions.json),
+[authorized attempt](../apps/registry-api/.vitest/disposable-database/shutdown-regressions-authorized.json) and
+[intermediate report](../apps/registry-api/.vitest/disposable-database/shutdown-regressions-final.json).
+
+Both registry compiler checks passed. The focused suite passed 21 tests and
+the complete offline suite passed 154 across four files, with zero failures,
+skips or TODOs. The three new cases verify that pg 8.23.1 closes a stalled
+transport at the deadline and proceeds to teardown, including with a primary
+operation error, and that exit code 7 survives termination of a descendant
+that holds no leader pipes and ignores TERM. Two targeted shared-supervisor
+tests also passed. See the
+[focused report](../apps/registry-api/.vitest/disposable-database/shutdown-regressions-verified.json)
+and [offline report](../apps/registry-api/.vitest/disposable-database/shutdown-corrections-ehws0gx7/offline.json).
+
+The first live attempt timed out at the readiness gate before migration.
+Docker recorded successful `pg_isready` exits, but the controller did not
+receive a successful probe within its budget. The controller removed its
+container and network, and the Docker inventories matched before and after. The
+[startup failure report](../apps/registry-api/.vitest/disposable-database/shutdown-corrections-ehws0gx7/live/database.json)
+and [inventory verification](../apps/registry-api/.vitest/disposable-database/shutdown-corrections-ehws0gx7/verification.json)
+are retained.
+
+The retry, run `7a6232257d234622816be7e48df5fe8d`, passed all eight controller
+checks and both restricted-worker tests. Prisma applied the committed initial
+migration to PostgreSQL 17.12. The controller checked its completed history
+and schema objects, then confirmed that repeat deployment left both unchanged.
+The run-owned container and network were absent after cleanup, and all four
+Docker inventories matched. See the
+[controller report](../apps/registry-api/.vitest/disposable-database/shutdown-live-retry-zc7t7eht/live/database.json),
+[internal worker report](../apps/registry-api/.vitest/disposable-database/shutdown-live-retry-zc7t7eht/live/worker.json) and
+[inventory verification](../apps/registry-api/.vitest/disposable-database/shutdown-live-retry-zc7t7eht/verification.json).
+
+The worker failure evidence follow-up passed both compiler checks, 24 focused
+tests and all 157 offline tests. A real child process exited `7` and left a
+descendant for the supervisor to terminate. The controller's final report
+retained `workerFailure: { kind: "exit", exitCode: 7 }` alongside a simulated
+cleanup failure, without worker output. All 48 affected supervisor unit and
+process integration tests passed, including absent groups, signalling errors
+and bounded log settlement. See the
+[focused report](../apps/registry-api/.vitest/disposable-database/worker-failure-regressions.json),
+[offline report](../apps/registry-api/.vitest/disposable-database/worker-evidence-mnexztci/offline.json) and
+[supervisor output](../apps/registry-api/.vitest/disposable-database/worker-evidence-mnexztci/supervisor.tap).
+
+The publication correction passed both compiler checks, 33 focused tests and
+166 offline tests, with zero failures, skips or TODOs. The regressions checked
+that worker diagnostics stay out of both sanitized reports and console output.
+A local workflow gate check rejected raw-only evidence and preserved the exit
+status when sanitized failure evidence was present. Replaying the retained live
+worker report confirmed both required passes without running another migration.
+See the [focused report](../apps/registry-api/.vitest/disposable-database/worker-publication-focused.json),
+[offline report](../apps/registry-api/.vitest/disposable-database/worker-publication-pfwur9ir/offline.json),
+[workflow check](../apps/registry-api/.vitest/disposable-database/worker-publication-pfwur9ir/workflow-check.json) and
+[retained worker replay](../apps/registry-api/.vitest/disposable-database/worker-publication-pfwur9ir/retained-worker-replay.json).
+
+The suite validation correction passed both compiler checks, 37 focused tests
+and 170 offline tests. A Vitest 5.1.2 fixture reported three suites for one
+file. The unchanged live worker report passed replay, a pending-suite mutation
+produced a sanitized failure summary, and failed-suite totals contradicting
+`success: true` were rejected. See the
+[before-and-after replay](../apps/registry-api/.vitest/disposable-database/suite-validation-VUrxNF/),
+[focused report](../apps/registry-api/.vitest/disposable-database/suite-validation-VUrxNF/focused.json) and
+[offline report](../apps/registry-api/.vitest/disposable-database/suite-validation-VUrxNF/offline.json).
+
+Actual hosted execution, external cancellation, hard termination and daemon
+failure, concurrent isolation and the remaining privilege and SQL matrix
+still require verification. Descendants that escape the managed process group
+remain outside the supervisor's reach. The reviewed-input risk authorization and
+**7 January 2027** deadline continue to apply.
 
 Phase B implements one Docker-managed isolated PostgreSQL lifecycle used by the
 same local and CI commands. Use the pinned project image with per-run storage,
