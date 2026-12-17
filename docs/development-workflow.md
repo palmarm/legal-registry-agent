@@ -42,6 +42,12 @@ covers its agreed implementation; it does not authorize major scope expansion or
 an external integration. Present such changes and their implications for developer
 approval. Reference findings do not automatically become roadmap commitments.
 
+For routine changes, use one short pass through scope, implementation, relevant
+checks and review. An agreed feature and its acceptance criteria are sufficient
+to begin implementation. Attach relevant database enforcement, validation and
+authorization checks to the feature that needs them. Record actual results and
+reuse established verification commands.
+
 ## Branching strategy
 
 - `main` is the release baseline; `staging` is the integrated development baseline.

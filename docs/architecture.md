@@ -67,8 +67,10 @@ claim against that source.
 1. **Model the matter:** Define matters, parties, events, documents, immutable
    source versions, and registry user access relationships using fictional
    fixtures.
-2. **Build the registry API:** Implement the NestJS backend and Registry CLI
-   operations, PostgreSQL persistence, and matter and version checks.
+2. **Verify migrations and build the registry API:** Establish disposable
+   provisioning and migration execution, then implement NestJS features starting
+   with matter creation. Verify the relevant SQL enforcement, validation and
+   authorization with each feature. Add Registry CLI operations through the API.
 3. **Expose the read-only MCP tools:** Build the separate TypeScript SDK server
    with only `get_matter_timeline` and `read_matter_document`, delegating all
    record access and authorization to the backend.

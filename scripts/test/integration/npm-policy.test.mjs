@@ -4,6 +4,38 @@ import { join } from "node:path";
 import { readFileSync, existsSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { temporary, environment, command, put, json, project } from "../fixtures/common.mjs";
+import { sourceProject } from "../fixtures/snapshot.mjs";
+
+test("the workflow start timestamp survives CI preparation without relaxing the database guard", async t => {
+  const root = sourceProject(temporary(t)), runner = temporary(t);
+  const group = join(runner, "registry-ci-1-1");
+  const githubEnv = join(runner, "github-env");
+  const workflow = readFileSync(join(root, ".github/workflows/ci.yml"), "utf8");
+  const recording = workflow.match(/^      - name: Record verification start\n        run: (.+)$/m);
+  assert(recording, "Missing workflow timing step.");
+  const base = { PATH: process.env.PATH, HOME: runner, GITHUB_ENV: githubEnv };
+  const runOptions = { cwd: root, env: base };
+  const [revision, record] = await Promise.all([
+    command("git", ["rev-parse", "HEAD"], runOptions),
+    command("bash", ["-ec", recording[1]], runOptions),
+  ]);
+  assert.equal(revision.code, 0, revision.stderr);
+  assert.equal(record.code, 0, record.stderr);
+  const timing = readFileSync(githubEnv, "utf8").trim();
+  assert.match(timing, /^[A-Z_]+=\d+$/);
+  const [name, value] = timing.split("=");
+  const env = { ...base, [name]: value, GITHUB_WORKSPACE: root, RUNNER_TEMP: runner,
+    GITHUB_RUN_ID: "1", GITHUB_RUN_ATTEMPT: "1", GITHUB_SHA: revision.stdout.trim(),
+    NPM_CONFIG_USERCONFIG: join(group, "user.npmrc"), NPM_CONFIG_GLOBALCONFIG: join(group, "global.npmrc"),
+    NPM_CONFIG_CACHE: join(group, "npm-cache") };
+  const args = ["--input-type=module", "--eval", 'import { main } from "./scripts/verify-ci.mjs"; main("prepare");'];
+  const blocked = await command(process.execPath, args, { cwd: root, env: { ...env, DATABASE_URL: "fictional" } });
+  assert.equal(blocked.code, 1);
+  assert.match(blocked.stderr, /Unexpected database, credential or code-injection configuration/);
+  const ready = await command(process.execPath, args, { cwd: root, env });
+  assert.equal(ready.code, 0, ready.stderr);
+  assert.equal(json(join(group, "state.json")).policy.strictAllowScripts, true);
+});
 
 test("native exact-version lifecycle approvals enforce an isolated offline installation", async t => {
   const root = temporary(t), env = environment(root);

@@ -1,4 +1,4 @@
 import { registryTestConfig } from "./test/vitest.shared.ts";
 
-// Discovery only for now: provisioning and migration hooks belong to Phase B.
+// The controller provisions and removes the database outside this runner.
 export default registryTestConfig("database");

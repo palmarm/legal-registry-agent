@@ -69,6 +69,28 @@ test("spawn failure is controlled and secondary logging cannot mask command stat
   });
 });
 
+for (const [code, expectedSignals] of [["ESRCH", ["SIGTERM"]], ["EPERM", ["SIGTERM", "SIGKILL"]]]) {
+  test(`initial ${code} preserves bounded log settlement after leader failure`, async t => {
+    const signals = [];
+    t.mock.method(process, "kill", (pid, signal) => {
+      assert(pid < -1);
+      signals.push(signal);
+      if (signal === "SIGTERM") throw Object.assign(new Error("fixture signal error"), { code });
+      return true;
+    });
+    const output = new Writable({ write(_bytes, _encoding, done) { done(); }, final() {} });
+    await assert.rejects(node("process.exitCode = 7", { output }), error => {
+      assert.equal(error.kind, "command");
+      assert.equal(error.code, 7);
+      assert(error.secondary.some(entry => entry.kind === "termination-incomplete"));
+      assert.equal(error.secondary.find(entry => entry.kind === "signal")?.code, code === "EPERM" ? code : undefined);
+      return true;
+    });
+    assert.deepEqual(signals, expectedSignals);
+    assert(output.destroyed);
+  });
+}
+
 test("actual host lifecycle handles mocked Docker evidence, ownership and independent cleanup", async t => {
   const source = sourceProject(temporary(t));
   for (const scenario of ["success", "command-cleanup", "missing-report", "malformed-report", "ownership", "timeout", "cancelled"]) {

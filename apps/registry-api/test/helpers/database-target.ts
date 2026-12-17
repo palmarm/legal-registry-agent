@@ -37,9 +37,12 @@ const messages = {
 export type DatabaseTargetErrorCode = keyof typeof messages;
 
 export class DatabaseTargetValidationError extends Error {
-  constructor(readonly code: DatabaseTargetErrorCode) {
+  readonly code: DatabaseTargetErrorCode;
+
+  constructor(code: DatabaseTargetErrorCode) {
     super(messages[code]);
     this.name = "DatabaseTargetValidationError";
+    this.code = code;
   }
 }
 
