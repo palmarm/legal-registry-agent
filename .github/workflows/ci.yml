@@ -24,7 +24,7 @@ jobs:
       npm_config_update_notifier: 'false'
     steps:
       - name: Record verification start
-        run: date +DATABASE_JOB_STARTED=%s >> "$GITHUB_ENV"
+        run: date +REGISTRY_CI_JOB_STARTED=%s >> "$GITHUB_ENV"
 
       - name: Check out event revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -73,7 +73,7 @@ jobs:
         env:
           DATABASE_REPORT_DIR: ${{ runner.temp }}/registry-db-${{ github.run_id }}-${{ github.run_attempt }}
         run: |
-          if (( $(date +%s) - DATABASE_JOB_STARTED > 900 )); then
+          if (( $(date +%s) - REGISTRY_CI_JOB_STARTED > 900 )); then
             echo 'Insufficient job time remains for disposable database teardown.' >&2
             exit 1
           fi
