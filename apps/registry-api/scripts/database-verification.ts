@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { resolve, sep } from "node:path";
+import { relative, resolve, sep } from "node:path";
 import * as z from "zod";
 import { runOperation } from "../../../scripts/verify-docker.mjs";
-import { requiredWorkerTests } from "../test/helpers/database-worker-contract.ts";
+import { requiredWorkerSuites, requiredWorkerTests } from "../test/helpers/database-worker-contract.ts";
 
 export const controllerChecks = [
   "ownedTarget", "verifiedSessions", "migration", "migrationHistoryAndObjects",
@@ -96,7 +96,7 @@ export function summarizeWorkerReport(input: unknown, startedAt: number, finishe
     passedFiles &&= file.status === "passed" && file.assertionResults.length > 0;
     for (const test of file.assertionResults) {
       counts[test.status === "pending" ? "skipped" : test.status]++;
-      if (path === resolve(folder, "migrations.test.ts") && requiredWorkerTests.some(id => id === test.fullName)) {
+      if (requiredWorkerSuites[relative(folder, path)]?.includes(test.fullName)) {
         assert(!required.has(test.fullName), "Database worker report repeats a required check.");
         required.set(test.fullName, test.status);
       }

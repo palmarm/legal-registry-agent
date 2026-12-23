@@ -234,6 +234,108 @@ offline check. No migration command is part of routine setup here: the prepared,
 statically reviewed migration still needs isolated application and enforcement
 tests. See [testing.md](testing.md) and the [roadmap](roadmap.md).
 
+## Run the local Registry API
+
+These Ubuntu WSL commands are for the developer. Running the API locally
+requires a development database with both migrations applied. Persistent
+development migration is a separate developer-owned task. The current
+approval for live migration through the bundled Prisma CLI covers verified,
+run-owned disposable PostgreSQL. Use the [disposable checks](testing.md#disposable-migration-verification)
+to apply and verify the migrations through that path.
+
+```bash
+npm run prisma:generate:offline --workspace @legal-registry/registry-api
+npm run build --workspace @legal-registry/registry-api
+```
+
+Generation and build prepare the compiled application and provisioning command.
+Keep development connection details in the root `.env` used by the existing
+database helper. Follow the [temporary Prisma CLI restrictions](testing.md#targeted-dependency-security-remediation--checkpoint-1b2c2)
+for generation and migration tooling.
+
+Generate the signing key outside the checkout. The runtime reads 64 lowercase
+hexadecimal characters representing 32 random bytes, with an optional final
+newline. The file must be readable by the registry process, regular, and
+private to its owner. Bash's noclobber option preserves an existing file.
+
+```bash
+registry_secret_dir="${XDG_CONFIG_HOME:-$HOME/.config}/legal-registry"
+install -d -m 700 "$registry_secret_dir"
+export JWT_SIGNING_KEY_FILE="$registry_secret_dir/jwt-signing.key"
+(umask 077; set -o noclobber; openssl rand -hex 32 > "$JWT_SIGNING_KEY_FILE")
+stat -c '%a %s' "$JWT_SIGNING_KEY_FILE"
+```
+
+Expect mode `600` and size `65`, including the newline. If the file already
+exists, retain it for ordinary restarts. Changing it and restarting invalidates
+outstanding tokens. Keep secret material outside build contexts and the
+checkout, including test reports. `.secrets/`, `*.key` and `*.pem` are also
+ignored by Git and Docker. Use ordinary logging settings when running the API.
+The API and provisioning command exit before loading Prisma when `DEBUG` or
+`NODE_DEBUG` is set to a nonempty value, or when a preload has already enabled
+Prisma's global debug setting. Clear the environment variables with
+`unset DEBUG NODE_DEBUG` before starting either command, and remove any preload
+that enables diagnostics. Prisma query tracing can include bound credentials,
+and HTTP diagnostics can expose request metadata.
+
+Provision one fictional creator by entering its password silently in Bash.
+Run the commands as a block. The password goes to the provisioning process
+through standard input and is removed from the shell variable afterward.
+Keep shell tracing (`set -x`) disabled.
+
+```bash
+if IFS= read -r -s -p 'Fictional registry password (12 characters minimum): ' registry_demo_password; then
+  printf '\n'
+  printf '%s' "$registry_demo_password" | npm run user:provision --workspace @legal-registry/registry-api -- fictional-creator --can-create-matter
+fi
+unset registry_demo_password
+```
+
+Expect `Registry user created.` on success. Omitting `--can-create-matter`
+creates an account whose permission defaults to false. The command creates one
+account per username and leaves an existing account intact. Login uses the
+exact username chosen here.
+
+```bash
+npm run start --workspace @legal-registry/registry-api
+```
+
+Expect the API to listen on `127.0.0.1:3000`. The developer may export
+`REGISTRY_API_PORT` before starting to choose another local port. It checks
+PostgreSQL connectivity before listening. In another WSL terminal the
+following command verifies an unauthenticated request. Expect HTTP 401 and a
+fixed authentication message.
+
+```bash
+curl -sS -i -H 'Content-Type: application/json' -d '{}' http://127.0.0.1:3000/matters
+```
+
+To verify a positive run, use the two [HTTP contracts](architecture.md#local-authentication-and-matter-creation)
+with the [ALA/DEMO/001 header](../fixtures/matters/ALA-DEMO-001/acceptance.md#matter-and-terms).
+Keep the login response in the HTTP client's memory and add its access token as
+a Bearer header on the creation request. Expect HTTP 201 and the saved header
+and parties. Repeating the creation returns HTTP 409. The disposable suite
+performs this flow and inspects the creator membership in PostgreSQL.
+
+Use Ctrl+C to close the local application. On SIGINT or SIGTERM the process
+closes the listener and its connections, then disconnects Prisma. The pool
+allows four connections, has a two-second connection/acquisition timeout, a
+three-second server statement timeout and a four-second client query timeout.
+The interactive transaction budget is five seconds after acquisition.
+Shutdown has a ten-second process deadline. If that deadline expires the
+process reports the failure and exits nonzero.
+
+### Future Compose signing-key integration
+
+A future backend service can receive the same key format through a Compose
+secret sourced outside the build context. Give only the backend service access,
+set `JWT_SIGNING_KEY_FILE=/run/secrets/registry_jwt_key`, and verify the
+mounted file's ownership, private mode and readability as the runtime user.
+Local file-backed mounts can inherit host permissions, so inspect the effective
+mode inside the container. Keep the key out of image layers, build arguments,
+environment values and output. The current Compose file provides the database.
+[Docker Compose secrets](https://docs.docker.com/compose/how-tos/use-secrets/)
+
 ## Tooling verification
 
 Registry Vitest commands remain separate from root helper regressions:

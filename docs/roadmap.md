@@ -16,14 +16,13 @@ and the Director-meeting question below.
   CI and Zod test-target guards were accepted. Checkpoint 2 closed on
   16 December 2026 at `3bcc0af` through PR #7. The matter model and initial
   migration are committed. See the [Phase A acceptance](testing.md#formal-checkpoint-2-acceptance-and-phase-a-closure).
-- **Current work.** Phase B's separate controller passed disposable migration,
-  repeat deployment, restricted-worker checks and owned cleanup locally.
-  Hosted verification and remaining lifecycle checks are open. See
-  [disposable migration verification](testing.md#disposable-migration-verification).
-- **Next application feature.** Create a fictional matter through NestJS,
-  including validation, the applicable creation permission and atomic creator
-  membership. Pair it with the relevant PostgreSQL enforcement tests. See
-  [M2](#m2--registry-backend-identity-and-matter-authorization).
+- **M1 Phase B.** The baseline controller passed disposable migration, repeat
+  deployment, restricted-worker checks and owned cleanup locally and on hosted
+  staging after PR #9. Cancellation, recovery and concurrent-run checks remain
+  open. See [hosted migration evidence](testing.md#hosted-migration-baseline-after-pr-9).
+- **M2 in progress.** Authenticated fictional matter creation is the first
+  Registry API feature. Independent review and hosted verification of this
+  change remain acceptance gates. See [M2](#m2--registry-backend-identity-and-matter-authorization).
 
 ## Architecture and evidence boundaries
 
@@ -89,11 +88,12 @@ and [Phase A closure](testing.md#formal-checkpoint-2-acceptance-and-phase-a-clos
 
 #### Phase B — Isolated migration execution
 
-Local execution has verified provisioning, session identity, migration history
+Local execution established provisioning, session identity, migration history
 and expected schema objects, repeat deployment and cleanup after success and a
-controlled failure. The first backend feature can now build on this local
-path. Verify the hosted path and the feature's applicable checks before
-accepting matter creation.
+controlled failure. The staging run after PR #9 established the hosted success
+path for the initial migration and two restricted-worker checks. Matter
+creation extends the same controller, with hosted execution for the new
+migration and checks still due before feature acceptance.
 
 - Provision the pinned PostgreSQL image with owned storage and a dynamic
   loopback endpoint. Keep bootstrap, migration-owner and restricted runner
@@ -101,7 +101,7 @@ accepting matter creation.
 - Validate the target independently of development configuration. Verify Docker
   ownership, endpoint, actual session/database identity, server version, run
   marker and relevant role privileges before migration or test mutation.
-- Apply the committed migration through a test-only Prisma configuration.
+- Apply the reviewed migrations through a test-only Prisma configuration.
   Verify migration history and schema objects, then deploy again and prove
   history and state are unchanged.
 - Close clients and processes and remove only owned resources. Verify success,
@@ -121,11 +121,12 @@ evidence semantics.
 
 ### M2 — Registry backend, identity, and matter authorization
 
-**Planned.** Depends on verified disposable provisioning and migration
-execution, with an agreed local identity mechanism and creation/access policy.
-M1 Phase C may overlap with M2. Start with fictional matter creation, then event
-and source addition, term explanation, authorized timeline/header reads and
-exact-version reads.
+**In progress.** The first feature adds local username/password authentication
+and a bearer token for creating a fictional matter. PostgreSQL supplies
+creation permission and stores the creator membership with the matter and
+parties in one transaction. M1 Phase C overlaps with M2. Event and source
+addition, term explanation, authorized timeline/header reads and exact-version
+reads follow creation. See the [HTTP contracts](architecture.md#local-authentication-and-matter-creation).
 
 Accept each feature with NestJS HTTP integration checks, component-owned Zod
 contracts, relevant SQL enforcement, bounded connections and shutdown, and

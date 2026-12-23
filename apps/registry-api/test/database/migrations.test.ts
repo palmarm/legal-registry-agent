@@ -1,33 +1,8 @@
-import pg from "pg";
 import { expect, test } from "vitest";
-import { requiredWorkerTests, restrictedConnection } from "../helpers/database-worker-contract.ts";
+import { migrationTests } from "../helpers/database-worker-contract.ts";
+import { inRestrictedSession } from "../helpers/restricted-session.ts";
 
-async function inRestrictedSession(action: (client: pg.Client, target: ReturnType<typeof connection>) => Promise<void>) {
-  const target = connection();
-  const { host, port, database, user, password } = target;
-  const client = new pg.Client({
-    host, port, database, user, password, ssl: false,
-    connectionTimeoutMillis: 3_000, statement_timeout: 6_000, query_timeout: 8_000,
-  });
-  try {
-    await client.connect();
-    await action(client, target);
-  } finally {
-    await client.end();
-  }
-}
-
-function connection() {
-  try {
-    const parsed = restrictedConnection.safeParse(JSON.parse(process.env.REGISTRY_TEST_TARGET ?? ""));
-    if (parsed.success) return parsed.data;
-  } catch {
-    // Keep the supplied connection and parser causes out of diagnostics.
-  }
-  throw new Error("Restricted database worker connection is invalid.");
-}
-
-test(requiredWorkerTests[0], async () => {
+test(migrationTests[0], async () => {
   expect(Object.keys(process.env).some(key =>
     /^(PG|POSTGRES_|DOCKER_|REGISTRY_MIGRATION_)/.test(key) || key === "DATABASE_URL")).toBe(false);
 
@@ -42,7 +17,7 @@ test(requiredWorkerTests[0], async () => {
   });
 });
 
-test(requiredWorkerTests[1], async () => {
+test(migrationTests[1], async () => {
   await inRestrictedSession(async client => {
     const result = await client.query('SELECT count(*)::int AS count FROM public."Matter"');
     expect(result.rows).toEqual([{ count: 0 }]);

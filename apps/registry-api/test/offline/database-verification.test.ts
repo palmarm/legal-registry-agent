@@ -14,17 +14,21 @@ import {
 import { migrationEnvironment, withSessionShutdown } from "../../scripts/disposable-database.ts";
 import * as disposableDatabase from "../../scripts/disposable-database.ts";
 import { main } from "../../scripts/verify-database.ts";
-import { requiredWorkerTests } from "../helpers/database-worker-contract.ts";
+import { matterApiTests, requiredWorkerSuites, requiredWorkerTests } from "../helpers/database-worker-contract.ts";
 
 const workspace = fileURLToPath(new URL("../../", import.meta.url));
 const expected = { runId: "123456789abc4def8abc123456789abc", host: "127.0.0.1", port: 15432 } as const;
 
 function workerReport(names: readonly string[] = requiredWorkerTests, status = "passed") {
+  const testResults = Object.entries(requiredWorkerSuites).flatMap(([file, required]) => {
+    const assertionResults = names.filter(name => required.includes(name)).map(fullName => ({ fullName, status }));
+    return assertionResults.length ? [{ name: `test/database/${file}`, status: "passed", assertionResults }] : [];
+  });
   return {
     startTime: 20,
     success: true,
-    numTotalTestSuites: 1,
-    numPassedTestSuites: 1,
+    numTotalTestSuites: testResults.length,
+    numPassedTestSuites: testResults.length,
     numFailedTestSuites: 0,
     numPendingTestSuites: 0,
     numTotalTests: names.length,
@@ -32,27 +36,31 @@ function workerReport(names: readonly string[] = requiredWorkerTests, status = "
     numFailedTests: 0,
     numPendingTests: status === "skipped" ? names.length : 0,
     numTodoTests: status === "todo" ? names.length : 0,
-    testResults: [{
-      name: "test/database/migrations.test.ts",
-      status: "passed",
-      assertionResults: names.map(fullName => ({ fullName, status })),
-    }],
+    testResults,
   };
 }
 
 test("accepts current evidence with every required worker and controller check", () => {
   expect(summarizeWorkerReport(workerReport(), 10, 30, workspace)).toEqual({
     passed: true,
-    counts: { passed: 2, failed: 0, skipped: 0, todo: 0 },
+    counts: { passed: requiredWorkerTests.length, failed: 0, skipped: 0, todo: 0 },
     requiredChecks: requiredWorkerTests.map(id => ({ id, status: "passed" })),
   });
   expect(() => assertControllerChecks(Object.fromEntries(controllerChecks.map(name => [name, true])))).not.toThrow();
 });
 
 test("rejects a successful report that omits a required database test", () => {
-  const incomplete = workerReport(requiredWorkerTests.slice(0, 1));
+  const incomplete = workerReport(requiredWorkerTests.filter(id => id !== requiredWorkerTests[1]));
   expect(summarizeWorkerReport(incomplete, 10, 30, workspace)).toMatchObject({ passed: false,
-    requiredChecks: [{ status: "passed" }, { status: "missing" }] });
+    requiredChecks: requiredWorkerTests.map((id, index) => ({ id, status: index === 1 ? "missing" : "passed" })) });
+});
+
+test("requires matter creation evidence from its designated worker file", () => {
+  const report = workerReport();
+  report.testResults[1].name = "test/database/unrelated.test.ts";
+  const summary = summarizeWorkerReport(report, 10, 30, workspace);
+  expect(summary.passed).toBe(false);
+  expect(summary.requiredChecks).toContainEqual({ id: matterApiTests[0], status: "missing" });
 });
 
 test.each(["skipped", "todo"])("rejects a successful report with a %s required test", status => {
@@ -62,7 +70,8 @@ test.each(["skipped", "todo"])("rejects a successful report with a %s required t
   if (status === "skipped") incomplete.numPendingTests++;
   else incomplete.numTodoTests++;
   expect(summarizeWorkerReport(incomplete, 10, 30, workspace)).toMatchObject({ passed: false,
-    counts: { [status]: 1 }, requiredChecks: [{ status: "passed" }, { status }] });
+    counts: { [status]: 1 },
+    requiredChecks: requiredWorkerTests.map((id, index) => ({ id, status: index === 1 ? status : "passed" })) });
 });
 
 test("rejects empty discovery, stale evidence and a missing report", () => {
@@ -79,7 +88,7 @@ test("rejects inconsistent counts and repeated required checks", () => {
 });
 
 test("accepts passing nested suites without equating suite totals with file count", () => {
-  const nested = { ...workerReport(), numTotalTestSuites: 3, numPassedTestSuites: 3 };
+  const nested = { ...workerReport(), numTotalTestSuites: 4, numPassedTestSuites: 4 };
   expect(summarizeWorkerReport(nested, 10, 30, workspace).passed).toBe(true);
 });
 
@@ -87,7 +96,7 @@ test("fails closed on missing, malformed and inconsistent suite totals", () => {
   const report = workerReport();
   expect(() => summarizeWorkerReport({ ...report, numPendingTestSuites: undefined }, 10, 30, workspace)).toThrow("Malformed");
   expect(() => summarizeWorkerReport({ ...report, numFailedTestSuites: -1 }, 10, 30, workspace)).toThrow("Malformed");
-  expect(() => summarizeWorkerReport({ ...report, numTotalTestSuites: 2 }, 10, 30, workspace)).toThrow("suite totals");
+  expect(() => summarizeWorkerReport({ ...report, numTotalTestSuites: 4 }, 10, 30, workspace)).toThrow("suite totals");
   expect(() => summarizeWorkerReport({ ...report, numTotalTestSuites: 0, numPassedTestSuites: 0 },
     10, 30, workspace)).toThrow("suite totals");
 });
@@ -148,31 +157,36 @@ test.each([
   const root = await mkdtemp(join(tmpdir(), "registry-worker-publication-"));
   const directory = join(root, "report");
   const rawPath = join(directory, ".internal", "worker.json");
+  const keyFile = join(root, "worker-signing.key");
   const credential = "fictional-credential";
   const connection = `postgresql://runner:${credential}@127.0.0.1:15432/test`;
   const output = "fictional-worker-output";
   const stack = `Error: ${connection}\n    at ${output}`;
   const lifecycle = vi.spyOn(disposableDatabase, "verifyDisposableMigrations").mockImplementationOnce(
     async (runId, checks, executeWorker) => {
-      await executeWorker({ ...expected, runId, database: "test", user: "runner", password: credential }, 3_000);
+      await executeWorker({ ...expected, runId, database: "test", user: "runner", password: credential }, 3_000, keyFile);
       for (const id of controllerChecks) checks[id] = true;
     },
   );
-  const worker = vi.spyOn(databaseVerification, "runDatabaseProcess").mockImplementationOnce(async args => {
+  const worker = vi.spyOn(databaseVerification, "runDatabaseProcess").mockImplementationOnce(async (args, _cwd, env) => {
     expect(args).toContain(`--outputFile.json=${rawPath}`);
+    expect(env).toEqual({
+      PATH: "/usr/bin:/bin", REGISTRY_TEST_TARGET: expect.any(String), REGISTRY_TEST_SIGNING_KEY_FILE: keyFile,
+    });
     if (scenario === "missing") return;
     if (scenario === "malformed") {
       await writeFile(rawPath, stack);
       return;
     }
-    const fixture = workerReport(scenario === "incomplete" ? requiredWorkerTests.slice(0, 1) : requiredWorkerTests);
+    const fixture = workerReport(scenario === "incomplete" ?
+      requiredWorkerTests.filter(id => id !== requiredWorkerTests[1]) : requiredWorkerTests);
     fixture.startTime = Date.now();
     if (scenario === "failed" || scenario === "skipped") {
       fixture.testResults[0].assertionResults[1].status = scenario;
       fixture.numPassedTests--;
       if (scenario === "failed") {
         fixture.success = false;
-        fixture.numPassedTestSuites = 0;
+        fixture.numPassedTestSuites--;
         fixture.numFailedTestSuites = 1;
         fixture.testResults[0].status = "failed";
         fixture.numFailedTests++;
@@ -203,21 +217,20 @@ test.each([
     const report = JSON.parse(controller);
     const summary = await readFile(join(directory, "worker-summary.json"), "utf8");
     const counts = summaryStatus === "unavailable" ? null : {
-      passed: ["passed", "exit-after-pass", "pending-suite"].includes(scenario) ? 2 : 1,
+      passed: requiredWorkerTests.length - (["passed", "exit-after-pass", "pending-suite"].includes(scenario) ? 0 : 1),
       failed: scenario === "failed" ? 1 : 0,
       skipped: scenario === "skipped" ? 1 : 0,
       todo: 0,
     };
     expect(JSON.parse(summary)).toEqual({ runId: report.runId, startedAt: expect.any(Number), finishedAt: expect.any(Number),
-      status: summaryStatus, counts, requiredChecks: [
-        { id: requiredWorkerTests[0], status: summaryStatus === "unavailable" ? "unknown" : "passed" },
-        { id: requiredWorkerTests[1], status: checkStatus },
-      ] });
+      status: summaryStatus, counts, requiredChecks: requiredWorkerTests.map((id, index) => ({
+        id, status: index === 1 ? checkStatus : summaryStatus === "unavailable" ? "unknown" : "passed",
+      })) });
     expect(report.success).toBe(passed);
     expect(report.workerFailure).toEqual(passed ? undefined : scenario === "failed" || scenario === "exit-after-pass" ?
       { kind: "exit", exitCode: 7 } : { kind: "report" });
     const publication = summary + controller + JSON.stringify([...consoleError.mock.calls, ...consoleLog.mock.calls]);
-    for (const sentinel of [credential, connection, output, "failureMessages"]) {
+    for (const sentinel of [credential, connection, output, "failureMessages", keyFile]) {
       expect(publication).not.toContain(sentinel);
     }
   } finally {
@@ -328,7 +341,8 @@ test("preserves the worker exit code in database.json after group termination an
   const lifecycle = vi.spyOn(disposableDatabase, "verifyDisposableMigrations").mockImplementationOnce(
     (runId, _checks, executeWorker) => withTeardown(async () => {
       try {
-        await executeWorker({ ...expected, runId, database: "test", user: "runner", password: "fictional-secret" }, 3_000);
+        await executeWorker({ ...expected, runId, database: "test", user: "runner", password: "fictional-secret" },
+          3_000, join(root, "worker-signing.key"));
       } catch {
         throw new Error("Fictional lifecycle worker stage failure.");
       }
@@ -373,7 +387,7 @@ test.each([
   const root = await mkdtemp(join(tmpdir(), "registry-worker-evidence-"));
   const lifecycle = vi.spyOn(disposableDatabase, "verifyDisposableMigrations").mockImplementationOnce(
     (runId, _checks, executeWorker) => executeWorker({ ...expected, runId, database: "test", user: "runner",
-      password: "fictional-secret" }, 3_000),
+      password: "fictional-secret" }, 3_000, join(root, "worker-signing.key")),
   );
   const worker = vi.spyOn(databaseVerification, "runDatabaseProcess").mockRejectedValueOnce(
     Object.assign(new Error("fictional-secret"), { kind, code }),

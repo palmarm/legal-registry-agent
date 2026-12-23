@@ -16,7 +16,10 @@ const prisma = fileURLToPath(new URL("../../../node_modules/prisma/build/index.j
 const image = "postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7";
 const label = "org.legal-registry.disposable-db";
 const dataPath = "/var/lib/postgresql/data";
-const migrationName = "20261127081006_initial_matter_model";
+const migrations = [
+  ["20261127081006_initial_matter_model", "cee31bcb88a8b890f07085e3261c6cafcd59b5e3b85bb967603dfea4d1543f66"],
+  ["20261223090000_local_matter_creation_auth", "ddad449739623d136790ceb24c62ab500b8639c07c027c575ecf9227f433c592"],
+] as const;
 const tables = [
   "CourtEvent", "Document", "DocumentVersion", "EventRecord", "Matter",
   "MatterAccess", "MatterParty", "RegistryUser", "SourceLink",
@@ -304,15 +307,18 @@ async function withSession<T>(
 async function migrationState(client: pg.Client) {
   const history = await client.query(`
     SELECT id, migration_name, checksum, started_at, finished_at, rolled_back_at, applied_steps_count
-    FROM public._prisma_migrations ORDER BY id
+    FROM public._prisma_migrations ORDER BY migration_name
   `);
-  const checksum = createHash("sha256").update(await readFile(
-    join(workspace, "prisma", "migrations", migrationName, "migration.sql"),
-  )).digest("hex");
-  const row = history.rows[0];
-  assert(history.rowCount === 1 && row?.migration_name === migrationName && row.checksum === checksum &&
-    row.finished_at && !row.rolled_back_at && row.applied_steps_count === 1,
-  "Unexpected disposable migration history.");
+  assert(history.rowCount === migrations.length, "Unexpected disposable migration count.");
+  for (const [index, [name, expectedChecksum]] of migrations.entries()) {
+    const checksum = createHash("sha256").update(await readFile(
+      join(workspace, "prisma", "migrations", name, "migration.sql"),
+    )).digest("hex");
+    const row = history.rows[index];
+    assert(checksum === expectedChecksum && row.migration_name === name && row.checksum === checksum &&
+      row.finished_at && !row.rolled_back_at && row.applied_steps_count === 1,
+    "Unexpected disposable migration history or checksum.");
+  }
   const objects = await client.query(`
     SELECT 'table' AS kind, relname AS name
     FROM pg_class WHERE relnamespace = 'public'::regnamespace AND relkind = 'r'
@@ -332,7 +338,18 @@ async function migrationState(client: pg.Client) {
     JSON.stringify(names("enum")) === JSON.stringify(enums) &&
     safeguards.every(name => objects.rows.some(row => row.name === name)),
   "Expected disposable schema objects are missing.");
-  return JSON.stringify({ history: history.rows, objects: objects.rows });
+  const columns = await client.query(`
+    SELECT column_name, data_type, is_nullable, column_default
+    FROM information_schema.columns
+    WHERE table_schema = 'public' AND table_name = 'RegistryUser'
+      AND column_name IN ('canCreateMatter', 'passwordHash')
+    ORDER BY column_name
+  `);
+  assert.deepEqual(columns.rows, [
+    { column_name: "canCreateMatter", data_type: "boolean", is_nullable: "NO", column_default: "false" },
+    { column_name: "passwordHash", data_type: "text", is_nullable: "YES", column_default: null },
+  ], "Registry user credential and permission columns do not match.");
+  return JSON.stringify({ history: history.rows, objects: objects.rows, columns: columns.rows });
 }
 
 async function verifyRunner(client: pg.Client) {
@@ -351,7 +368,7 @@ async function verifyRunner(client: pg.Client) {
 export async function verifyDisposableMigrations(
   runId: string, checks: DatabaseChecks, executeWorker: (target: {
     runId: string; host: string; port: number; database: string; user: string; password: string;
-  }, timeout: number) => Promise<void>,
+  }, timeout: number, signingKeyFile: string) => Promise<void>,
 ): Promise<void> {
   assert(/^[a-f0-9]{32}$/.test(runId), "Invalid disposable controller run ID.");
   assert(!Object.keys(process.env).some(key => /^PG/.test(key)),
@@ -399,10 +416,11 @@ export async function verifyDisposableMigrations(
       checks.restrictedGrants = true;
 
       stage = "restricted worker";
+      // The worker can be killed before its hooks run. The controller removes this private directory.
       await executeWorker({
         runId, host: target.host, port: target.port, database: target.database,
         user: target.testRole.username, password: target.testRole.password,
-      }, commandBudget(deadline, 60_000));
+      }, commandBudget(deadline, 60_000), join(home, "worker-signing.key"));
       checks.worker = true;
     } catch (error) {
       const causes = error instanceof AggregateError ? error.errors : [error];
