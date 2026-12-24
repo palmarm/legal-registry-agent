@@ -26,7 +26,8 @@ acceptance review and developer closure of Checkpoint 1B.2 are now recorded
 | Formal Docker Stage C / 1B.2C.3 | Exact revision `b41a11f` accepted on 8 December 2026, including real Docker negative controls and cleanup. Independent review satisfactory; developer approved Checkpoint 1B.2 closure. Earlier smoke snapshots remain preliminary evidence only. |
 | Checkpoints 1B.3–5 | PR #5 integrated offline CI into `staging` at `0729adc`. Hosted verification and formal CI foundation acceptance are complete as of 15 December 2026. The [hosted acceptance record](#hosted-ci-verification-and-acceptance--checkpoints-1b4-and-1b5) covers execution evidence and developer-confirmed operational controls. |
 | Checkpoint 2 / Phase A | Formally accepted on 16 December 2026 at staging `3bcc0af` after PR #7. Zod guards, independent re-review and local/hosted execution satisfy the [closure record](#formal-checkpoint-2-acceptance-and-phase-a-closure). Phase A is complete. |
-| Phase B/C | Local disposable provisioning, migration, repeat deployment and cleanup passed. Hosted execution, cancellation and remaining SQL/privilege verification are open. Milestone 1 stays open. |
+| Phase B/C | Local and hosted baseline success paths passed. Cancellation, recovery, concurrent isolation and remaining SQL/privilege verification are open. Milestone 1 stays open. |
+| M2 creation | Local authentication, creation and applicable SQL verification are recorded below. Independent review and hosted execution for the feature remain open. |
 
 Commands and safeguards below describe current implementation or explicitly
 planned work. Sections labeled historical retain source/checkpoint-specific
@@ -325,7 +326,7 @@ natively and the replacement passes the same verification. Reassess it on Prisma
 upgrades. An initial `npm install --package-lock-only` retained old Effect;
 targeted `npm update effect --package-lock-only` produced the required resolution.
 
-**Current execution evidence:** `npm audit --json` and
+**Execution evidence at the December 8 checkpoint:** `npm audit --json` and
 `npm audit --omit=dev --json` both returned exit `0`, zero findings, against the
 unchanged `https://registry.npmjs.org/`. `npm ls ... --all --json` and both
 `npm explain ... --json` checks returned `0`: one resolved Effect `3.22.6`
@@ -1604,21 +1605,28 @@ environment configuration until the container is removed. Both
 client roles verify database owner, session and effective identity, server
 version and the bootstrap-owned marker.
 
+Use an absent directory under a private temporary parent when supplying
+`-- --report-dir <path>`. The controller creates that directory itself.
+
 The test-only Prisma config receives validated structured inputs via an explicit
-child environment. It runs the locked local CLI and committed migration with
+child environment. It runs the locked local CLI and reviewed migration files with
 the migration-owner role. The controller sets `CHECKPOINT_DISABLE=1`. The
 installed Prisma `7.10.1` code checks it before starting the detached Checkpoint
 client. A focused subprocess check verified that the effective environment
 carries the setting and excludes an ambient datasource URL.
-The controller checks history, checksum, migration
-completion and expected objects, then compares history and object inventory
-after a second deployment. The restricted role receives selected CRUD grants
+The controller checks history, both pinned file checksums, migration completion,
+expected objects and the new user columns, then compares the same state after a
+second deployment. The restricted role receives selected CRUD grants
 on model tables and diagnostic read access to the marker. The smoke test
 verifies representative privilege boundaries, then launches Vitest in its own
 process group with just the restricted runner connection, run ID and tool path.
 Vitest and its fork receive no bootstrap or migration-owner credentials in
 their arguments, environment, configuration or reports. The worker verifies
-its own session and reads a migrated table. The controller and worker run
+its own session, reads a migrated table, exercises the API over loopback and
+checks creation constraints. It generates its own signing key in a private
+controller-owned directory outside the report tree. The worker receives the
+file path and writes the key with mode `0600`. The controller removes the
+directory during teardown even if the worker exits before its hooks. The controller and worker run
 under the same OS user, so the worker retains that user's Docker socket
 access. This separates operational responsibilities and prevents accidental
 credential inheritance. It provides no sandbox for untrusted code, and
@@ -1644,7 +1652,7 @@ cancellation cleanup still require verification.
 CI gives the database step seven minutes, including a bounded image pull,
 and checks that enough job time remains before starting it. The same
 controller checks all named lifecycle stages and the current worker report,
-including both required test names, passed statuses, consistent assertion and
+including every required test in its designated file, passed statuses, consistent assertion and
 suite totals, and a current execution timestamp. Vitest counts file suites and
 nested suites. Its success flag can be true with a pending suite, so the
 controller checks failed and pending suite counts separately. Empty, stale,
@@ -1657,12 +1665,25 @@ and validated passed, failed, skipped/pending and TODO counts. Unusable reports
 produce an unavailable summary with unknown checks and no counts. Worker
 failure preserves the controller's nonzero result and any valid sanitized
 evidence. Raw Vitest reports can contain credentials or stack traces and are
-internal evidence. Actual hosted execution remains pending.
+internal evidence. The initial-migration hosted run is recorded below. Hosted
+execution of the M2 changes remains pending.
 
 See [Prisma v7 deploy](https://www.prisma.io/docs/orm/reference/prisma-cli-reference#migrate-deploy),
 [Prisma configuration](https://www.prisma.io/docs/orm/reference/prisma-config-reference),
 [Docker port publishing](https://docs.docker.com/engine/network/port-publishing/)
 and [PostgreSQL 17 roles](https://www.postgresql.org/docs/17/sql-createrole.html).
+
+#### Hosted migration baseline after PR #9
+
+On 17 December 2026 the staging workflow at
+`210b31c95b3bf04fe842301aa19701f0831078d6` completed successfully. The
+disposable PostgreSQL step and evidence upload passed in the Linux job.
+Artifact `17121606202` contains `database.json` and `worker-summary.json`.
+They share run ID `7ff8cbd51dfd438c93e6139939eda6eb`. All eight controller
+checks passed, covering the fresh initial migration, unchanged repeat deploy,
+restricted grants and successful owned cleanup. Both migration-worker tests
+passed, with zero failures, skips or TODOs. This evidence covers the first
+migration and successful lifecycle on staging. [Hosted run 50062786400](https://github.com/palmarm/legal-registry-agent/actions/runs/50062786400) · [Database artifact](https://github.com/palmarm/legal-registry-agent/actions/runs/50062786400/artifacts/17121606202)
 
 #### Local execution before controller separation
 
@@ -1837,9 +1858,10 @@ produced a sanitized failure summary, and failed-suite totals contradicting
 [focused report](../apps/registry-api/.vitest/disposable-database/suite-validation-VUrxNF/focused.json) and
 [offline report](../apps/registry-api/.vitest/disposable-database/suite-validation-VUrxNF/offline.json).
 
-Actual hosted execution, external cancellation, hard termination and daemon
-failure, concurrent isolation and the remaining privilege and SQL matrix
-still require verification. Descendants that escape the managed process group
+External cancellation, hard termination and daemon failure, hosted failure
+cleanup, concurrent isolation and the remaining privilege and SQL matrix still
+require verification. The hosted success baseline is recorded above.
+Descendants that escape the managed process group
 remain outside the supervisor's reach. The reviewed-input risk authorization and
 **7 January 2027** deadline continue to apply.
 
@@ -1864,6 +1886,304 @@ privilege tests. Use valid controls, exact SQLSTATE/identifiers, transaction and
 savepoint recovery, and test rollback without disabling retention triggers.
 Distinguish a permission rejection from exercising a constraint or trigger.
 Verify enforcement and cleanup locally and in CI, retaining current-run results.
+
+### M2 authenticated matter creation verification
+
+The feature started on a clean `feat/matter-creation` at
+`210b31c95b3bf04fe842301aa19701f0831078d6`. Local `staging`, the tracking
+ref and the live GitHub staging SHA matched. `git ls-remote` verified the live
+ref. The hosted baseline above pertains to that starting revision.
+
+Node 24.21.0 and npm 11.19.0 were installed. The Node runtime exposed the
+asynchronous native Argon2id API and passed the salt, hash, and invalid input
+tests. npm metadata for `@nestjs/jwt@12.0.6` accepts the installed Nest
+`12.6.0` line and declares `jsonwebtoken@9.0.3` and
+`@types/jsonwebtoken@9.0.10`. The change adds one direct runtime dependency,
+16 supporting lockfile entries, and promotes Zod 4.6.7 from a development
+dependency. Previously resolved versions stayed the same. The install used
+the existing strict lifecycle policy. All 17 added lock entries lack install
+hook flags. [Node crypto API](https://nodejs.org/download/release/v24.21.0/docs/api/crypto.html#cryptoargon2algorithm-parameters-callback) · [Nest JWT package](https://registry.npmjs.org/@nestjs%2fjwt/12.0.6)
+
+`npm audit --json` on 23 December 2026, before and after installation,
+reported the same two high package entries for one advisory. The locked route
+in both runs was `registry-api → prisma@7.10.1 → mysql2@3.24.4`.
+
+| npm audit entry | Observed finding |
+| --- | --- |
+| `mysql2` | npm advisory `1253786`, GHSA-f763-mv98-7rv9 / CVE-2026-139877. npm listed the affected range as `<=3.24.6`. The first patched npm version is `3.25.0`. |
+| `prisma` | Parent finding propagated from `mysql2`. npm listed the affected parent range as `6.20.0-dev.1 - 7.11.0-dev.18 \|\| >=8.1.0-dev.1`. |
+
+The mysql2 maintainer published the advisory upstream on **30 November 2026
+at 01:13 UTC**. npm published the driver fix `3.25.0` on **29 November** and
+`3.26.1` on **3 December**. GitHub's reviewed advisory record was published
+on **21 December at 19:32 UTC**. The earlier zero-finding audit was recorded on
+8 December. The retained npm audit responses establish that npm reported both
+entries by 23 December. The exact date npm first included the advisory is
+unconfirmed. The driver and parent resolutions were identical in both M2
+audits, so the JWT addition and Zod promotion had no effect on this finding.
+[Maintainer advisory](https://github.com/sidorares/node-mysql2/security/advisories/GHSA-f763-mv98-7rv9) · [Reviewed advisory record](https://osv.dev/vulnerability/GHSA-f763-mv98-7rv9) · [Driver releases](https://registry.npmjs.org/mysql2)
+
+The advisory affects mysql2's MySQL text-query path when the server uses
+`NO_BACKSLASH_ESCAPES`. The registry runtime uses the PostgreSQL adapter
+and the disposable controller runs Prisma migrations against PostgreSQL.
+npm proposed the major upgrade to `prisma@8.0.1`, which pins
+`mysql2@3.26.1`. See the [replacement assessment](#prisma-801-replacement-assessment)
+for evidence about the driver fix and project compatibility.
+
+The bundled Prisma CLI SHA-256 remained
+`4ab8a95f0072dfa7c3db869a5ff8f775499f22c346a4556991c0ae28eb1220fd`.
+The existing reviewed-input, lifecycle and environment restrictions still
+apply to that bundle. Reassess by **7 January 2027**, or earlier if an existing
+trigger is met. [Effect advisory](https://github.com/advisories/GHSA-7589-6fvf-x4pw)
+
+#### Developer dependency-risk decisions — 23 December 2026
+
+The developer explicitly approved proceeding with the M2 implementation under
+the following two separate, restricted dependency-risk dispositions. These
+decisions record risk acceptance for the stated project scope; they do not
+establish that either upstream issue is fixed or that the Prisma 8 replacement
+has passed compatibility verification.
+
+| Finding | Developer decision and restrictions | Reassessment triggers and deadline |
+| --- | --- | --- |
+| mysql2 `3.24.4`, GHSA-f763-mv98-7rv9 / CVE-2026-139877, npm advisory `1253786`, reached through `registry-api → prisma@7.10.1 → mysql2@3.24.4` | Accept the currently resolved exposure for this fictional, PostgreSQL-only local and disposable verification scope, including the reviewed hosted CI workflow. The vulnerable MySQL text-query path with `NO_BACKSLASH_ESCAPES` is not used by the application or migration verification. Keep source revisions and CI inputs reviewed and trusted, preserve credential isolation, strict lifecycle approvals, isolated disposable database ownership and sanitized evidence. No production or MySQL use, and no untrusted-input or unreviewed workflow execution. This is distinct from the bundled Effect decision. | Reassess immediately if MySQL use or the affected query path is introduced, untrusted inputs can reach the path, the dependency route or version changes, new reachability/advisory evidence appears, or the CI/review boundary changes. Reassess by **7 January 2027** at the latest. The Prisma 8.0.1 candidate's patched mysql2 resolution is not an approved or verified upgrade. |
+| Effect `3.20.0` embedded in the Prisma CLI `7.10.1` bundle, GHSA-7589-6fvf-x4pw / CVE-2026-121707 | Separately reaffirm the existing temporary exception for reviewed local development, disposable PostgreSQL verification and reviewed hosted CI only. Continue the scoped `@prisma/config@7.10.1` override to resolved Effect `3.22.6`; it does not alter the bundled bytes. Keep the CLI limited to reviewed trusted schema/configuration, inaccessible to registry and agent users, with credential isolation and strict lifecycle controls. Exclude production and untrusted inputs. Bundled reachability remains uncertain and the affected code remains present. | Reassess immediately on an upstream fix, new reachability/advisory evidence, externally controlled input, exposed tooling/service, platform change, or Prisma/Effect upgrade. Inspect replacement artifacts and rerun the established generation, compiler, test, engine and audit checks before changing the override. The existing **7 January 2027** deadline remains in force; this decision does not extend it. |
+
+The developer also elected to proceed without commissioning further independent
+review of the final raw UTF-8 request-validation correction, relying on its
+reported implementation verification. This records the review choice only; it
+does not describe that correction as independently reviewed. The reported
+verification is recorded in [Raw UTF-8 request verification](#raw-utf-8-request-verification).
+
+The local verification commands were run from the repository root.
+
+```bash
+npm view @nestjs/jwt@12.0.6 version engines peerDependencies dependencies scripts dist.integrity --json
+npm audit --json
+npm install --workspace apps/registry-api --save-exact @nestjs/jwt@12.0.6
+npm audit --json
+npm run prisma:generate:offline -w apps/registry-api
+npm run typecheck -w apps/registry-api
+npm run typecheck:test -w apps/registry-api
+npm run build -w apps/registry-api
+npm run test:offline -w apps/registry-api -- --outputFile.json=.vitest/m2-offline-verified.json
+npm run test:tooling
+registry_report_root=$(mktemp -d)
+npm run test:database -w apps/registry-api -- --report-dir "$registry_report_root/evidence"
+```
+
+Both compiler checks, offline generation and the build passed. A direct
+compiled-module startup probe rejected a missing key before database
+initialization. The offline suite passed **174 tests**, zero failures, skips or
+TODOs, across `database-target.test.ts` (111), `database-verification.test.ts`
+(38), `development-config.test.ts` (15), `infrastructure.test.ts` (7) and
+`local-auth.test.ts` (3). [Offline report](../apps/registry-api/.vitest/m2-offline-verified.json)
+
+The tooling run passed **96 tests** across four files, with zero failures,
+cancellations, skips or TODOs. `verify-container.test.mjs` and
+`verify-docker.test.mjs` accounted for 78 unit checks.
+`process-lifecycle.test.mjs` and `npm-policy.test.mjs` accounted for 18
+integration checks, including strict lifecycle allowlist enforcement.
+
+The successful local disposable PostgreSQL 17.12 run
+`eeaaa0cfaa6d40e098894bdc0bac3097` passed all eight controller checks
+and **11 worker tests**, zero failures, skips or TODOs. The worker ran two
+migration tests, eight HTTP and lifecycle tests, and one SQL test with
+savepoint-isolated numbering, uniqueness, relationship and represented-client
+negatives. A table lock blocked creator membership while a matter write was
+in progress. The API returned HTTP 503 and all three table counts were
+unchanged after rollback. The lifecycle check exercised a stalled startup
+connection, listener shutdown and closure of the application's PostgreSQL
+sessions. Before and after Docker inventories matched for containers and
+their states, networks, volumes and images. [Controller report](../apps/registry-api/.vitest/disposable-database/m2-verified/database.json) · [Worker summary](../apps/registry-api/.vitest/disposable-database/m2-verified/worker-summary.json)
+
+Fresh and repeat deployments verified the following file bytes and matching
+Prisma migration history. The repeat had the same history rows, schema
+inventory and authentication column defaults. The original migration is
+unchanged. The second migration was applied from the review worktree.
+
+| Migration | SHA-256 |
+| --- | --- |
+| `20261127081006_initial_matter_model` | `cee31bcb88a8b890f07085e3261c6cafcd59b5e3b85bb967603dfea4d1543f66` |
+| `20261223090000_local_matter_creation_auth` | `ddad449739623d136790ceb24c62ab500b8639c07c027c575ecf9227f433c592` |
+
+Initial sandbox probes could neither resolve npm and GitHub DNS nor connect to
+the Docker socket. The approved execution context resolved all three. The
+sandboxed registry offline run passed 162 tests and failed 12
+subprocess-based assertions with missing child output. The sandboxed tooling
+run failed its two unit suite wrappers, so the integration step did not run.
+The offline and tooling reruns in the approved execution context passed.
+The first disposable launch supplied
+an existing report directory and failed during setup. The next run completed
+both migrations and all 11 worker tests, but the controller reported cleanup
+failure. The four Docker inventories matched afterward. The precise cleanup
+failure cause is unconfirmed. The standalone retry passed cleanup and all
+other checks. [First worker pass and controller cleanup failure](../apps/registry-api/.vitest/disposable-database/m2-cleanup-failed/database.json)
+
+The persistent development database was outside this verification. Independent
+review, hosted execution of the M2 changes, and hosted failure and cancellation
+cleanup remain open. Hard termination, daemon loss, concurrent isolation and
+the remaining M1 fixture, retention, privilege and SQL checks also remain open.
+
+#### Targeted M2 review corrections
+
+The installed Prisma PostgreSQL adapter creates its diagnostic logger at
+module load. Enabling `prisma:driver-adapter:pg` can log a complete query
+object and its bound arguments. The positive control sent a synthetic hash
+through the actual adapter using a stubbed pool and observed it on stderr.
+There was no database connection. With tracing disabled the adapter omitted
+the hash from both streams. The API and provisioning subprocesses also
+omitted it when launched with the Prisma namespace, a wildcard, Node HTTP
+debugging, and a pre-initialized Prisma global namespace. A loader probe checked
+that both entry points rejected tracing before reaching their database
+configuration or Prisma imports. [Focused report](../apps/registry-api/.vitest/m2-review-focused.json)
+
+Both compiler checks and the application build passed. The focused offline run
+passed **43 tests** in the tracing and database-controller files. The full
+offline run passed **179 tests in six files**, and the tooling run passed
+**78 unit and 18 integration tests**. All three runs had zero failures, skips
+or TODOs. [Offline report](../apps/registry-api/.vitest/m2-review-offline.json) · [Tooling output](../apps/registry-api/.vitest/disposable-database/m2-review/tooling.tap)
+
+Disposable PostgreSQL run `15b43ac654b44e429458d66b8cd5b8e0` passed all
+eight controller checks and **12 required worker tests in three files**, with
+zero failures, skips or TODOs. Both migrations and their unchanged repeat
+deployment passed again. The Unicode check sent each kind of unpaired
+surrogate in both the firm and party fields. Each request returned HTTP 400
+and all three table counts stayed the same. A subsequent valid request
+round-tripped supplementary characters and the original combining sequence
+through the HTTP response and PostgreSQL. Container, network, volume, image
+and scratch-directory inventories matched before and after the run.
+[Controller report](../apps/registry-api/.vitest/disposable-database/m2-review/database.json) · [Worker summary](../apps/registry-api/.vitest/disposable-database/m2-review/worker-summary.json)
+
+The [focused controller regression](../apps/registry-api/test/helpers/verify-worker-key-cleanup.ts)
+uses a worker with no Vitest hooks against the same disposable lifecycle. It
+verified a `0600` key in the controller's `0700` scratch directory before
+teardown. Both normal worker exit
+(`365a8c4350134f1c818f584436c7efa6`) and worker SIGKILL
+(`56e2eb01f0cd4547aea1c52c2ae5723d`) removed the file and parent directory
+and passed the cleanup stage. The SIGKILL control preserved the primary
+restricted-worker failure while cleanup passed. These results cover a killed
+worker under a live controller. The earlier controller cleanup failure remains
+unexplained, and abrupt controller termination and daemon-loss cleanup remain
+open. [Cleanup controls](../apps/registry-api/.vitest/disposable-database/m2-review/worker-key-regression.log)
+
+Run these commands from the repository root in Ubuntu WSL.
+
+```bash
+npm run typecheck -w apps/registry-api
+npm run typecheck:test -w apps/registry-api
+npm run build -w apps/registry-api
+npm run test:offline -w apps/registry-api -- test/offline/credential-tracing.test.ts test/offline/database-verification.test.ts --outputFile.json=.vitest/m2-review-focused.json
+npm run test:offline -w apps/registry-api -- --outputFile.json=.vitest/m2-review-offline.json
+npm run test:tooling
+registry_review_report_root=$(mktemp -d)
+npm run test:database -w apps/registry-api -- --report-dir "$registry_review_report_root/evidence"
+env -i PATH="$PATH" node apps/registry-api/test/helpers/verify-worker-key-cleanup.ts
+```
+
+#### Raw UTF-8 request verification
+
+The API uses one Express JSON parser registered through Nest. Nest's automatic
+parsers and its raw-body collector are disabled. The raw-body collector would
+replace the custom verification callback. Express checks the 24 KiB limit
+before passing a buffer to that callback. A fatal UTF-8 `TextDecoder` rejects
+malformed bytes without substituting characters. Express keeps its usual
+JSON decoding and syntax checks. The existing error filter sends fixed
+responses and omits request content. [Express parser verification](https://expressjs.com/en/resources/middleware/body-parser.html#bodyparserjsonoptions) · [Node.js TextDecoder](https://nodejs.org/download/release/v24.21.0/docs/api/util.html#class-utiltextdecoder)
+
+Before the fix, disposable run `c8644893a975467ea7d4d438c0790925`
+passed 12 worker checks and failed both new wire-byte regressions. The
+malformed matter request returned 201, and the malformed login returned 401.
+The controller recorded the worker failure and passed cleanup.
+[Before-fix worker summary](../apps/registry-api/.vitest/disposable-database/m2-utf8/before/worker-summary.json)
+
+After the fix, disposable run `c37c362f3d5d488fb2c99743d9120e3a` passed all
+eight controller checks and **14 worker checks**, with zero failures, skips
+or TODOs. Raw overlong, surrogate and truncated byte sequences in both
+matter-name fields returned HTTP 400. The matter, party and membership counts
+stayed unchanged. A UTF-16LE request returned HTTP 415. A correctly encoded
+UTF-8 U+FFFD round-tripped through creation and PostgreSQL. The escaped
+surrogate, supplementary character and combining sequence checks passed.
+Malformed login bytes returned the fixed HTTP 400 body with
+`Cache-Control: no-store`, with no request data in the response or console.
+The existing JSON syntax and 24 KiB limit checks also passed.
+[Controller report](../apps/registry-api/.vitest/disposable-database/m2-utf8/after/database.json) · [Worker summary](../apps/registry-api/.vitest/disposable-database/m2-utf8/after/worker-summary.json)
+
+Both compiler checks and the build passed after typing the parser callback
+parameters explicitly. All **43 focused offline tests** passed across the
+worker evidence and credential-tracing files. Run the checks below from the
+repository root in Ubuntu WSL. Database verification uses disposable PostgreSQL.
+[Focused report](../apps/registry-api/.vitest/m2-utf8-focused.json)
+
+```bash
+npm run typecheck -w apps/registry-api
+npm run typecheck:test -w apps/registry-api
+npm run build -w apps/registry-api
+npm run test:offline -w apps/registry-api -- test/offline/database-verification.test.ts test/offline/credential-tracing.test.ts --outputFile.json=.vitest/m2-utf8-focused.json
+registry_utf8_report_root=$(mktemp -d)
+npm run test:database -w apps/registry-api -- --report-dir "$registry_utf8_report_root/evidence"
+```
+
+### Prisma 8.0.1 replacement assessment
+
+The stable v8.0.1 tag was released on 22 December 2026 at 19:21 UTC and npm
+published `prisma@8.0.1` at 20:09 UTC. That release triggered the existing
+bundled-Effect reassessment. As of the 23 December check, npm's latest stable
+Prisma 7 release remained 7.10.1. Preserve the **7 January 2027** decision
+deadline and the existing limits on reviewed inputs, local and disposable
+execution, and hosted CI. [Release](https://github.com/prisma/orm/releases/tag/v8.0.1) · [npm metadata](https://registry.npmjs.org/prisma)
+
+The two tagged internal manifests declare ArkType and no direct Effect
+dependency. The npm package exposes `dist/prisma.js` plus a
+`prisma/config` subpath that delegates to `@prisma/cli-engine@0.12.5`.
+There is no published `@prisma/config@8.0.1`. In an isolated temporary
+directory, `npm pack --ignore-scripts` downloaded the CLI, CLI engine,
+PostgreSQL runtime and toolchain tarballs. Their SHA-512 digests matched the
+npm pack integrity values. A static scan of all shipped JS and native binary
+files in those tarballs looked for the affected Effect package, schema module
+and template-literal markers. The same scan detected the schema markers in
+the assessed v7 bundle. It found no matching markers in the scanned v8
+artifacts. The `prisma@8.0.1` tarball SHA-256 was
+`0441e7de3f32b84ec993a55920ee258273d58f73d33d72d23a9db08d9c4a50db`,
+and the executable's was
+`7da0ec809999b2d29a5ac42ff3f5282cf9050697d983e07bbd3bca19a3609e97`.
+[Tagged CLI manifest](https://github.com/prisma/orm/blob/v8.0.1/packages/1-framework/3-tooling/cli/package.json) · [Tagged config manifest](https://github.com/prisma/orm/blob/v8.0.1/packages/1-framework/1-core/config/package.json) · [Published CLI manifest](https://registry.npmjs.org/prisma/8.0.1)
+
+The isolated dependency resolution used `npm install --ignore-scripts --no-audit --no-fund`
+and then `npm audit --json`. It resolved ArkType 2.2.10 and Effect 4.2.0
+through Composer and its supporting packages. Effect 4.2.0 is outside
+GHSA-7589-6fvf-x4pw's published range of `<=3.22.0`. The artifact and graph
+checks found no evidence of the affected Effect 3.20.0 code in the replacement.
+The graph contained `mysql2@3.26.1` and the audit no longer reported the
+mysql2 advisory or its parent Prisma finding. The candidate audit did report
+one high package entry for `tar@7.5.24` through
+`prisma → @prisma/compute-sdk@0.53.0 → @vercel/nft@1.11.18 → @mapbox/node-pre-gyp@2.0.3 → tar`.
+That parent declares `tar: ^7.4.0`. The report includes advisories fixed
+in tar 8.0.2. These findings concern this resolved candidate graph.
+[Effect advisory](https://github.com/advisories/GHSA-7589-6fvf-x4pw) · [Example tar advisory from the candidate audit](https://github.com/advisories/GHSA-7c32-79xj-j3jp)
+
+| Project surface | Required change and evidence |
+| --- | --- |
+| Schema and generated types | Keep the v7 schema as a source via `prisma7Schema(...)` with PostgreSQL 17 and driver capabilities. `prisma contract emit` replaces `prisma generate`. The isolated v8 CLI exited 2 with `CLI.V7_COMMAND` for `generate`. A network-disabled, credential-free `contract emit` on a copy of this project's schema passed and emitted `contract.json` and `contract.d.ts` with all nine model roots and the M2 user fields. It did not emit the names of the existing hand-written respondent check, represented-client index or version-retention trigger. The emitted contract alone is insufficient as a baseline. |
+| Runtime client and PostgreSQL adapter | Replace generated v7 client imports and `@prisma/adapter-pg` with the PostgreSQL runtime from `@prisma/orm-postgres` and its JSON contract. Adopt the v8 query, transaction, SQL and error APIs. Re-establish connection limits, lock semantics, atomic writes, conflict responses and trace safety. The existing Node 24, TypeScript and PostgreSQL 17 meet documented floors. Runtime behavior and integration with this application still require verification. |
+| Configuration and migrations | Replace v7 `defineConfig` files with `definePrismaConfig` and a PostgreSQL contract configuration. Carry forward credential-free generation and separately validated live targets. For migration handover, evaluate `db sign` on a migrated disposable database, `migration plan` for the baseline and `db migrate` for fresh and repeated runs. v8 uses contract signatures and versioned refs instead of the existing `_prisma_migrations` history contract. Preserve both original SQL files and checksums. Verify all hand-written constraints and the retention trigger in a fresh v8 baseline as well as on adoption. |
+| Install, assets and CI | The candidate lock has an `esbuild@0.28.2` postinstall and no v7 `@prisma/engines` or `@prisma/engines-version` entries. Reassess exact lifecycle permissions and verify the candidate artifacts actually used. Replace the v7 schema-engine binary, revision and cache verification with specific candidate asset integrity checks. Verify offline emission in the credential-free environment and keep isolated migration roles, scope checks, sanitized evidence and bounded cleanup. No candidate lifecycle hooks executed during this assessment. |
+
+The first source-manifest lookup used the v7 source layout. The release tag
+tree identified the v8 paths linked above. The first offline CLI launch used a
+minimal path that omitted Node. The retry used the absolute Node 24.21.0
+executable inside a network namespace without connection settings.
+[PostgreSQL upgrade guide](https://www.prisma.io/docs/guides/upgrade-prisma-orm/postgresql) · [Offline contract emission](https://www.prisma.io/docs/cli/contract-emit) · [Supported versions](https://www.prisma.io/docs/orm/supported-versions) · [Migration behavior](https://www.prisma.io/docs/orm/migrations/how-migrations-work)
+
+**Disposition.** Keep the M2 lockfile and the scoped v7 override. Do not
+adopt 8.0.1 as a dependency-only fix. A complete v8 replacement would remove
+the `@prisma/config@7.10.1` parent and therefore the need for its override.
+A side-by-side route that keeps the v7 CLI would retain the assessed bundle
+and still need its existing controls. Prefer a compatible, inspected v7 fix
+if one is released. Otherwise, seek developer approval for a separate v8
+handover that resolves the candidate tar finding and verifies the baseline,
+runtime and lifecycle contracts above. Any major upgrade, override change or
+extension of the existing risk exception requires explicit developer approval.
 
 ### Phase C SQL verification matrix
 

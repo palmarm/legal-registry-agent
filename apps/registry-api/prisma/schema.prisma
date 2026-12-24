@@ -42,6 +42,8 @@ enum EventAssertion {
 model RegistryUser {
   id                     String         @id @default(uuid()) @db.Uuid
   authenticationIdentity String         @unique
+  passwordHash           String?
+  canCreateMatter        Boolean        @default(false)
   matterAccess           MatterAccess[]
 }
 

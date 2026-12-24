@@ -49,6 +49,74 @@ apply configuration changes only when the developer explicitly delegates that
 specific task, as with Prisma setup. Never request or print the developer's
 password or full connection URL.
 
+## Local authentication and matter creation
+
+`POST /auth/login` takes a JSON object with `username` and `password`. The
+username is an exact lowercase local identifier, 3–64 characters, beginning
+with a letter and using letters, digits, periods, underscores or hyphens.
+Passwords are capped at 256 UTF-8 bytes. Developer provisioning creates
+accounts with a password of at least 12 characters. A legacy account with a
+null hash cannot log in. The backend uses the same failure response and
+performs a dummy password derivation when the account or its hash is unusable.
+
+Node 24.21.0 provides asynchronous Argon2id. It runs password derivation off the
+JavaScript event loop and requires no additional native dependency. Each
+password gets a random 16-byte salt. The stored value encodes Argon2id v19,
+19 MiB of memory, two passes, one lane, and a 32-byte tag. Verification accepts
+only this profile and checks the tag with a timing-safe comparison. The local
+process allows 30 well-formed attempts per 60-second window and at most two
+concurrent checks. A busy or exhausted process returns HTTP 429. The shared
+limit resets on restart and can temporarily block other registry users on the
+same process. [Node crypto API](https://nodejs.org/download/release/v24.21.0/docs/api/crypto.html#cryptoargon2algorithm-parameters-callback) · [OWASP password storage guidance](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html)
+
+Successful login returns HTTP 200 with `accessToken`, `tokenType: "Bearer"`,
+and `expiresIn: 900`. The backend signs through `@nestjs/jwt` using HS256 and
+the configured file key. It verifies the signature, HS256, the
+`legal-registry-api` issuer, the `legal-registry-local` audience, a UUID
+subject, and the mandatory issued-at and expiration claims for the
+15-minute window. The token carries identity. PostgreSQL supplies the current
+user's creation permission for each request. Deleting a user or clearing the
+user's password hash blocks use of that token. Replacing a password hash lets
+existing tokens expire on schedule. [JWT best current practice](https://www.rfc-editor.org/rfc/rfc8725.html)
+
+`POST /matters` uses `Authorization: Bearer <accessToken>`. Its JSON body has
+`reference`, `representingFirm`, `metadataProvenance: "scenario_metadata"`
+and `parties`. A reference uses uppercase ASCII letters and digits, with
+optional slash or hyphen separators, and is at most 80 characters. Party and
+firm names are trimmed and limited to 180 characters. The list allows 2–50
+parties, including at least one applicant (the party bringing the application)
+and one respondent (a party responding to it). Applicants
+omit `respondentNumber` or send null. Respondents supply unique positive
+PostgreSQL integers within the matter. Exactly one party is identified as
+the represented client using `isRepresentedClient: true`. That flag defaults
+to false. A respondent can be the represented client when that is what the
+scenario metadata supplies. Strict Zod objects reject extra keys, including
+identities, access grants, and permission claims. Firm and party names must
+contain well-formed Unicode. Supplementary characters and combining sequences
+are preserved.
+
+The backend locks the current user's row while checking creation permission
+and writing the matter, parties and creator membership in one PostgreSQL
+transaction. A failed write rolls back the whole group. HTTP 201 returns the new
+matter ID and header with its parties. Party names and representation belong
+to the authorized matter header, with `scenario_metadata` as their source.
+Document citations start with the source-backed features. [Prisma transactions](https://www.prisma.io/docs/orm/fundamentals/transactions) · [ALA/DEMO/001](../fixtures/matters/ALA-DEMO-001/acceptance.md)
+
+Both routes accept UTF-8 `application/json` with an omitted charset or an
+explicit `charset=UTF-8`. The JSON parser caps requests at 24 KiB and checks
+the original bytes before decoding the body. Malformed UTF-8, invalid JSON
+and invalid fields return HTTP 400. Other JSON character encodings return
+HTTP 415. A correctly encoded U+FFFD remains a valid character. The parser
+returns fixed error messages without echoing request content. [Express JSON parser](https://expressjs.com/en/resources/middleware/body-parser.html#bodyparserjsonoptions) · [Node.js TextDecoder](https://nodejs.org/download/release/v24.21.0/docs/api/util.html#class-utiltextdecoder)
+
+HTTP 401 covers bad credentials or an unusable authenticated identity, 403
+covers missing creation permission, 409 covers a duplicate reference, and
+503 covers database failure. The application listens only on IPv4 loopback.
+The API and provisioning command reject inherited diagnostic tracing before
+importing Prisma. Local key setup, provisioning, shutdown and future Compose
+secret integration are documented in
+[development setup](development-setup.md#run-the-local-registry-api).
+
 ## Document versions and reopening citations
 
 A document-version read must pass the matter access check and verify that the
@@ -108,8 +176,9 @@ Before installing Zod, assess installed Node.js/TypeScript compatibility, the
 actual MCP TypeScript SDK package's requirements, existing direct/transitive
 copies, exact version selection, audit impact, lifecycle scripts, and
 manifest/lockfile consistency. Checkpoint 2A assessed the existing Zod
-`4.6.7` dependency and Checkpoint 2C declares that exact version for registry
-testing infrastructure.
+`4.6.7` dependency and Checkpoint 2C declared that exact version for registry
+testing infrastructure. M2 moves the same version to registry runtime
+dependencies for backend-owned request and token claim contracts.
 The [official Zod guide](https://zod.dev/basics) supplies schema/type-inference
 background; Checkpoint 2's compiler and local/hosted evidence is recorded in the
 testing guide.

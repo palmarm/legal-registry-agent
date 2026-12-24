@@ -41,7 +41,7 @@ export async function main(args: string[]): Promise<number> {
   let workerFailure: WorkerFailure | undefined;
   let errors: string[] = [];
   try {
-    await verifyDisposableMigrations(runId, checks, async (target, timeout) => {
+    await verifyDisposableMigrations(runId, checks, async (target, timeout, signingKeyFile) => {
       await mkdir(internal, { mode: 0o700 });
       const workerStartedAt = Date.now();
       try {
@@ -50,6 +50,7 @@ export async function main(args: string[]): Promise<number> {
         ], workspace, {
           PATH: "/usr/bin:/bin",
           REGISTRY_TEST_TARGET: JSON.stringify(target),
+          REGISTRY_TEST_SIGNING_KEY_FILE: signingKeyFile,
         }, timeout);
       } catch (error) {
         if (error instanceof Error && "kind" in error && error.kind === "timeout") {

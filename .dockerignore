@@ -8,6 +8,7 @@
 !/.npmrc
 **/.aws
 **/.ssh
+**/.secrets
 **/*.pem
 **/*.key
 **/src/generated/prisma
